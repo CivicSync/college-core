@@ -42,6 +42,14 @@ export interface CollegeEvent extends Entity {
 }
 export interface Activity extends Entity { activity_name?: string; activity_title?: string; activity_description?: string; activity_type?: string; activity_images?: string[] }
 export interface DynamicTab extends Entity { name?: string; tab_name?: string; title?: string; tab_title?: string; parent_key?: string; data?: unknown; children?: DynamicTab[] }
+export interface AcademicRecord extends DynamicTab {
+  description?: string;
+  pdf_key?: string;
+  is_nested?: boolean;
+  is_syllabus?: boolean;
+  arrange_order?: number;
+  children?: AcademicRecord[];
+}
 export interface GalleryCategory extends Entity { name?: string; category_name?: string; title?: string }
 export interface GalleryImage extends Entity { image?: string; image_key?: string; title?: string }
 export interface GalleryVideo extends Entity { video?: string; video_link?: string; title?: string }

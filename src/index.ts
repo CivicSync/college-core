@@ -9,6 +9,7 @@ export * from './website.js';
 export * from './presentation.js';
 export * from './brand.js';
 export * from './pages.js';
+export * from './academic.js';
 export * from './hosts.js';
 export * from './theme.js';
 export * from './fetch.js';

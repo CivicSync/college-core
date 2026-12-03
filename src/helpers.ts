@@ -70,13 +70,14 @@ const namedEntities: Record<string, string> = {
 };
 
 /** Extracts a plain-text preview. Render the result as text, never as trusted HTML. */
-export function plainText(value: unknown): string {
+export function plainText(value: unknown, options: { preserveLineBreaks?: boolean } = {}): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   if (typeof value !== 'string') return '';
-  return value
+  const text = value
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(?:br\b[^>]*|\/(?:p|div|li)\s*)>/gi, options.preserveLineBreaks ? '\n' : ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
       if (name.startsWith('#')) {
@@ -87,9 +88,10 @@ export function plainText(value: unknown): string {
           ? String.fromCodePoint(codePoint) : ' ';
       }
       return namedEntities[name.toLowerCase()] ?? entity;
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
+    });
+  return options.preserveLineBreaks
+    ? text.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim()
+    : text.replace(/\s+/g, ' ').trim();
 }
 
 export interface Pagination { page: number; limit: number }

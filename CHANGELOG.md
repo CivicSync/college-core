@@ -2,6 +2,13 @@
 
 All notable changes to `@college/core`. Versions follow [SemVer](https://semver.org).
 
+## 1.2.0 — 2026-12-03
+
+### Added
+
+- Institute-scoped Academic CMS tabs and nested document pages through `loadCollegePage` and `useWebsitePage`.
+- Programme-level course links and support for Chowpatty academic and department bookmarks.
+
 ## 1.1.1 — 2026-11-13
 
 ### Fixed

@@ -79,15 +79,16 @@ const namedEntities = {
     ndash: '–', mdash: '—', hellip: '…', copy: '©', reg: '®',
 };
 /** Extracts a plain-text preview. Render the result as text, never as trusted HTML. */
-export function plainText(value) {
+export function plainText(value, options = {}) {
     if (typeof value === 'number' && Number.isFinite(value))
         return String(value);
     if (typeof value !== 'string')
         return '';
-    return value
+    const text = value
         .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
         .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
         .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<(?:br\b[^>]*|\/(?:p|div|li)\s*)>/gi, options.preserveLineBreaks ? '\n' : ' ')
         .replace(/<[^>]*>/g, ' ')
         .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name) => {
         if (name.startsWith('#')) {
@@ -98,9 +99,10 @@ export function plainText(value) {
                 ? String.fromCodePoint(codePoint) : ' ';
         }
         return namedEntities[name.toLowerCase()] ?? entity;
-    })
-        .replace(/\s+/g, ' ')
-        .trim();
+    });
+    return options.preserveLineBreaks
+        ? text.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim()
+        : text.replace(/\s+/g, ' ').trim();
 }
 function positiveInteger(value, fallback) {
     if (typeof value !== 'number' && typeof value !== 'string')

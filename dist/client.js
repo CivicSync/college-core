@@ -48,7 +48,8 @@ export function createCollegeClient(options) {
         const path = template.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, (_, key) => requireId(ids[key], key));
         const url = new URL(`${baseUrl}${path}`);
         for (const [key, value] of Object.entries(query ?? {})) {
-            if (value === undefined || value === null || value === '')
+            // Nested CMS readers distinguish the root level with an explicit empty parent key.
+            if (value === undefined || value === null || (value === '' && key !== 'parent_key'))
                 continue;
             if (!['string', 'number', 'boolean'].includes(typeof value) || (typeof value === 'number' && !Number.isFinite(value)))
                 throw new CollegeApiError('input', `Invalid query value for ${key}.`);
@@ -117,6 +118,8 @@ export function createCollegeClient(options) {
     const get = (path, schema, ids, query) => request('GET', path, schema, ids, query);
     const post = (path, ids, body) => request('POST', path, {}, ids, undefined, body);
     const patch = (path, ids, body, schema = {}) => request('PATCH', path, schema, ids, undefined, body);
+    const moduleTabs = (id, query) => get('/site/module/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid: id }, query);
+    const moduleChildren = (mdi, query) => get('/site/module/dynamic/nested/:mdi/list/query', { data_list: 'array' }, { mdi }, query);
     return {
         baseUrl,
         assetBaseUrl: options.assetBaseUrl,
@@ -187,8 +190,10 @@ export function createCollegeClient(options) {
             projects: (query) => get('/site/all/projects/query', { all_act: 'array' }, {}, query),
             dynamicTabs: (lcid) => get('/site/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid }),
             dynamicChildren: (sdid, query) => get('/site/dynamic/nested/:sdid/list/query', { data_list: 'array' }, { sdid }, query),
-            moduleTabs: (lcid, query) => get('/site/module/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid }, query),
-            moduleChildren: (mdi, query) => get('/site/module/dynamic/nested/:mdi/list/query', { data_list: 'array' }, { mdi }, query),
+            moduleTabs,
+            moduleChildren,
+            academicTabs: (instituteId) => moduleTabs(instituteId, { is_flow: 'INSTITUTE', module_type: 'ACADEMIC_COURSE' }),
+            academicChildren: (tabId, parentKey = '') => moduleChildren(tabId, { parent_key: parentKey }),
             studentCorner: (lcid) => get('/site/student/corner/:lcid/list/query', { student_corner: 'array' }, { lcid }),
             governingCategories: (lcid, query) => get('/site/governing/:lcid/category/query', { category_list: 'array' }, { lcid }, query),
             governingBody: (lcid, cid, query) => get('/site/governing/:lcid/category/:cid/body/query', { category_body_list: 'array' }, { lcid, cid }, query),

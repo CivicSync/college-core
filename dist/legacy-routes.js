@@ -1,8 +1,7 @@
-/** Translates URLs of the previous college websites (PVG route families) to `loadCollegePage` modules. */
-/** Every public route family in the previous PVG export. */
+/** Static bridge entry points for previous college websites. */
 export const legacyPaths = [
     "institute", "society", "administration", "accrediation", "faculties", "department",
-    "academic-course", "admission", "alumini", "library", "research-and-development",
+    "academic-course", "academic/course", "admission", "alumini", "library", "research-and-development",
     "examination", "notices", "events", "gallery", "video-gallery", "contact-us",
     "committee", "governing", "iqac", "naac", "aqar", "nirf", "institutional-distinctiveness",
     "special-status", "stcorner", "dynamic", "naac/view-pdf", "flipbook/from-url",
@@ -11,6 +10,7 @@ export const legacyPaths = [
 export function resolveLegacyRoute(pathname, search = "", options = {}) {
     const explorePath = options.explorePath ?? "/explore";
     const contactPath = options.contactPath ?? "/contact";
+    const academicsPath = options.academicsPath ?? "/academics";
     const segments = pathname.split("/").filter(Boolean);
     const path = segments[0];
     const old = new URLSearchParams(search);
@@ -32,27 +32,92 @@ export function resolveLegacyRoute(pathname, search = "", options = {}) {
         return `${explorePath}?${new URLSearchParams({ module: "viewer", file })}`;
     }
     let moduleName = path ? modules[path] : undefined;
-    if (!moduleName)
-        return null;
     const params = new URLSearchParams(old);
     const put = (key, value) => { if (value)
         params.set(key, value); };
-    if (path === "department" && segments.length > 1) {
-        moduleName = "department";
-        const departmentId = segments[2] || segments[1];
-        put("id", departmentId);
-        const tab = old.get("tab");
-        if (tab === "faculties")
-            moduleName = "faculty";
-        if (tab === "mou-collaboration")
-            moduleName = "mou-batches";
-        if (tab === "activities" || tab === "projects") {
-            moduleName = tab;
-            params.delete("id");
-            put("sid", departmentId);
-            put("flow", "DEPARTMENT");
+    const decodeSegment = (value) => {
+        if (!value)
+            return undefined;
+        try {
+            return decodeURIComponent(value);
+        }
+        catch {
+            return undefined;
+        }
+    };
+    const academic = path === "academic" && segments[1] === "course";
+    const departmentCustom = path === "department" && segments[1] === "custom";
+    if (academic && segments.length === 2) {
+        return academicsPath + (params.toString() ? `?${params}` : "");
+    }
+    if (academic && segments[2] === "type") {
+        const course = decodeSegment(segments[3]);
+        const programme = decodeSegment(segments[4]);
+        if (!course || segments.length > 5 || (segments.length === 5 && !programme))
+            return null;
+        moduleName = "course";
+        params.set("id", course);
+        params.delete("programme");
+        put("programme", programme);
+    }
+    else if (academic || departmentCustom) {
+        const [section, ...rest] = segments.slice(academic ? 2 : 1);
+        const nested = section === "custom" && rest[0] === "nested";
+        const id = decodeSegment(rest[nested ? 1 : 0]);
+        const parent = nested ? decodeSegment(rest[3]) : undefined;
+        if (!id || (section !== "custom" && !(academic && section === "syllabus")))
+            return null;
+        if (nested ? rest.length !== 4 || rest[2] !== "level" || !parent : rest.length !== 1)
+            return null;
+        moduleName = academic ? "academic-tab" : "module";
+        params.set("id", id);
+        if (departmentCustom || parent)
+            params.set("parent_key", parent ?? "");
+        else
+            params.delete("parent_key");
+        if (departmentCustom) {
+            params.set("is_flow", "INSTITUTE");
+            params.set("module_type", "DEPARTMENT");
         }
     }
+    else if (path === "oneacademic" && segments[1] === "course") {
+        const programme = decodeSegment(segments[2]);
+        if (!programme || segments.length !== 3)
+            return null;
+        moduleName = "course";
+        params.delete("id");
+        params.set("programme", programme);
+    }
+    else if (path === "department" && segments[1] === "type") {
+        const type = decodeSegment(segments[2]);
+        if (!type || segments.length !== 3)
+            return null;
+        params.delete("id");
+        params.set("type", type);
+    }
+    else if (path === "onedepartment" || (path === "department" && segments.length > 1)) {
+        const chowpatty = path === "onedepartment";
+        const departmentId = chowpatty ? decodeSegment(segments[1]) : segments[2] || segments[1];
+        const tab = chowpatty ? decodeSegment(segments[3]) : old.get("tab");
+        if (!departmentId || (chowpatty && segments.length !== 2 && (segments.length !== 4 || segments[2] !== "tab" || !tab)))
+            return null;
+        moduleName = "department";
+        params.set("id", departmentId);
+        if (chowpatty)
+            put("tab", tab);
+        if (tab === "faculties" || tab === "faculty")
+            moduleName = "faculty";
+        if (tab === "mou-collaboration" || tab === "mou-collabration")
+            moduleName = "mou-batches";
+        if (tab === "activity" || tab === "activities" || tab === "projects") {
+            moduleName = tab === "projects" ? "projects" : "activities";
+            params.delete("id");
+            params.set("sid", departmentId);
+            params.set("flow", "DEPARTMENT");
+        }
+    }
+    if (!moduleName)
+        return null;
     if (path === "academic-course" && segments[1]) {
         moduleName = "course";
         put("id", segments[1]);

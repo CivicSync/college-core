@@ -9,7 +9,9 @@ export declare function safeUrl(value: unknown, options?: SafeUrlOptions): strin
 /** Resolves a storage key beneath its CDN base; absolute HTTP(S) assets remain absolute. */
 export declare function assetUrl(key: unknown, baseUrl: string): string | undefined;
 /** Extracts a plain-text preview. Render the result as text, never as trusted HTML. */
-export declare function plainText(value: unknown): string;
+export declare function plainText(value: unknown, options?: {
+    preserveLineBreaks?: boolean;
+}): string;
 export interface Pagination {
     page: number;
     limit: number;

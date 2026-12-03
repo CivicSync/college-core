@@ -1,6 +1,6 @@
 import { CollegeApiError, getApiResponseMessage, invalidApiResponse, requireId } from './errors.js';
 import type {
-  Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse,
+  AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse,
   Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage,
   GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody,
   PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou,
@@ -65,7 +65,8 @@ export function createCollegeClient(options: CollegeClientOptions) {
     const path = template.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, (_, key: string) => requireId(ids[key], key));
     const url = new URL(`${baseUrl}${path}`);
     for (const [key, value] of Object.entries(query ?? {})) {
-      if (value === undefined || value === null || value === '') continue;
+      // Nested CMS readers distinguish the root level with an explicit empty parent key.
+      if (value === undefined || value === null || (value === '' && key !== 'parent_key')) continue;
       if (!['string', 'number', 'boolean'].includes(typeof value) || (typeof value === 'number' && !Number.isFinite(value))) throw new CollegeApiError('input', `Invalid query value for ${key}.`);
       url.searchParams.set(key, String(value));
     }
@@ -121,6 +122,10 @@ export function createCollegeClient(options: CollegeClientOptions) {
   const get = <T extends object>(path: string, schema: Schema, ids?: Ids, query?: Query) => request<T>('GET', path, schema, ids, query);
   const post = <T extends object = JsonRecord>(path: string, ids: Ids, body: object) => request<T>('POST', path, {}, ids, undefined, body);
   const patch = <T extends object = JsonRecord>(path: string, ids: Ids, body?: object, schema: Schema = {}) => request<T>('PATCH', path, schema, ids, undefined, body);
+  const moduleTabs = <Tab extends DynamicTab = DynamicTab>(id: string, query?: Query & { is_flow?: string; module_type?: string }) =>
+    get<List<'dynamic_tab', Tab>>('/site/module/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid: id }, query);
+  const moduleChildren = <Tab extends DynamicTab = DynamicTab>(mdi: string, query?: Query & { parent_key?: string }) =>
+    get<List<'data_list', Tab>>('/site/module/dynamic/nested/:mdi/list/query', { data_list: 'array' }, { mdi }, query);
 
   return {
     baseUrl,
@@ -191,8 +196,10 @@ export function createCollegeClient(options: CollegeClientOptions) {
       projects: (query?: PaginationQuery) => get<List<'all_act', Activity>>('/site/all/projects/query', { all_act: 'array' }, {}, query),
       dynamicTabs: (lcid: string) => get<List<'dynamic_tab', DynamicTab>>('/site/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid }),
       dynamicChildren: (sdid: string, query?: Query & { parent_key?: string }) => get<List<'data_list', DynamicTab>>('/site/dynamic/nested/:sdid/list/query', { data_list: 'array' }, { sdid }, query),
-      moduleTabs: (lcid: string, query?: Query & { is_flow?: string; module_type?: string }) => get<List<'dynamic_tab', DynamicTab>>('/site/module/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid }, query),
-      moduleChildren: (mdi: string, query?: Query & { parent_key?: string }) => get<List<'data_list', DynamicTab>>('/site/module/dynamic/nested/:mdi/list/query', { data_list: 'array' }, { mdi }, query),
+      moduleTabs,
+      moduleChildren,
+      academicTabs: (instituteId: string) => moduleTabs<AcademicRecord>(instituteId, { is_flow: 'INSTITUTE', module_type: 'ACADEMIC_COURSE' }),
+      academicChildren: (tabId: string, parentKey = '') => moduleChildren<AcademicRecord>(tabId, { parent_key: parentKey }),
       studentCorner: (lcid: string) => get<List<'student_corner'>>('/site/student/corner/:lcid/list/query', { student_corner: 'array' }, { lcid }),
       governingCategories: (lcid: string, query?: PaginationQuery) => get<List<'category_list'>>('/site/governing/:lcid/category/query', { category_list: 'array' }, { lcid }, query),
       governingBody: (lcid: string, cid: string, query?: PaginationQuery) => get<List<'category_body_list'>>('/site/governing/:lcid/category/:cid/body/query', { category_body_list: 'array' }, { lcid, cid }, query),

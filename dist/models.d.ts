@@ -147,6 +147,14 @@ export interface DynamicTab extends Entity {
     data?: unknown;
     children?: DynamicTab[];
 }
+export interface AcademicRecord extends DynamicTab {
+    description?: string;
+    pdf_key?: string;
+    is_nested?: boolean;
+    is_syllabus?: boolean;
+    arrange_order?: number;
+    children?: AcademicRecord[];
+}
 export interface GalleryCategory extends Entity {
     name?: string;
     category_name?: string;

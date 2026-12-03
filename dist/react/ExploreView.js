@@ -35,7 +35,7 @@ const sectionTitles = {
     administration: "Administration", accreditation: "Accreditation", governance: "Governance",
     iqac: "IQAC", naac: "NAAC", aqar: "AQAR", nirf: "NIRF", rnd: "Research and development",
     "research-papers": "Research papers", "student-corner": "Student Corner", dynamic: "Resources",
-    alumni: "Alumni", committee: "Committees",
+    alumni: "Alumni", committee: "Committees", "academic-tabs": "Academics", "academic-tab": "Academic resources",
 };
 const cardGrids = new Set(["departments", "applications", "documents", "fees", "mous", "mou-batches"]);
 /** Long notice titles stay readable in the hero heading; the breadcrumb only needs a hint. */
@@ -74,6 +74,7 @@ function RecordView() {
             params[key] = value;
     });
     const moduleName = search.get("module") ?? "";
+    const academic = moduleName === "academic-tabs" || moduleName === "academic-tab";
     const registration = moduleName === "alumni" && params.view === "registration";
     const directory = (moduleName === "faculty" || moduleName === "staff") && !params.id;
     const viewer = moduleName === "viewer";
@@ -91,12 +92,12 @@ function RecordView() {
     else if (directory)
         body = _jsx(FacultyDirectory, { initialCategory: String(params.category ?? "teaching") });
     else if (empty)
-        body = _jsx(LiveEmpty, { actions: true, children: moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined });
+        body = _jsx(LiveEmpty, { actions: true, children: academic ? "The college has not published resources for this section." : moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined });
     else if (query.status === "error")
         body = _jsx(LiveError, { error: query.error, onRetry: query.refetch });
     else if (query.status !== "success" || !query.data)
         body = _jsx(LiveLoading, {});
-    else if (params.id && query.data.items.length === 1 && !query.data.items[0].children?.length) {
+    else if (!academic && (params.id || params.programme) && query.data.items.length === 1 && !query.data.items[0].children?.length) {
         // One record (a notice, event, …): show its document itself, not a list card.
         body = (_jsx(ContentDetail, { item: query.data.items[0], backHref: parent ? `${explorePath}?module=${parent.module}` : "/", backLabel: parent ? `Back to all ${parent.label.toLowerCase()}` : "Back to home", freshDays: moduleName === "announcement" ? NOTICE_FRESH_DAYS : undefined }));
     }
@@ -104,9 +105,10 @@ function RecordView() {
         const notices = moduleName === "notices";
         body = (_jsx(ContentList, { items: query.data.items, layout: cardGrids.has(moduleName) && !params.id && !params.cid ? "grid" : "list", preview: notices || moduleName === "events", loadDetails: notices, freshDays: notices ? NOTICE_FRESH_DAYS : undefined }));
     }
-    const detail = viewer || Boolean(params.id) && query.status === "success" && query.data?.items.length === 1 && !query.data.items[0].children?.length;
+    const detail = viewer || !academic && Boolean(params.id || params.programme) && query.status === "success" && query.data?.items.length === 1 && !query.data.items[0].children?.length;
+    const breadcrumbs = query.data?.breadcrumbs ?? (parent ? [{ label: parent.label, href: `${explorePath}?module=${parent.module}` }] : []);
     return (_jsxs(_Fragment, { children: [_jsx(PageHero, { title: pageTitle, breadcrumbs: [
-                    ...(parent ? [{ label: parent.label, href: `${explorePath}?module=${parent.module}` }] : []),
+                    ...breadcrumbs,
                     { label: crumb(pageTitle) },
                 ] }), _jsxs(Section, { tone: "white", reveal: false, children: [body, query.status === "success" && (query.data?.hasMore || Number(params.page ?? 1) > 1) && _jsxs("nav", { "aria-label": "Results pages", className: "mt-6 flex flex-wrap gap-3", children: [Number(params.page ?? 1) > 1 && _jsx(Button, { variant: "secondary", href: pageHref(Number(params.page ?? 1) - 1), children: "Previous page" }), query.data?.hasMore && _jsx(Button, { href: pageHref(Number(params.page ?? 1) + 1), children: "Next page" })] }), !detail && !empty && (_jsx("div", { className: "mt-8", children: _jsx(Button, { href: "/", variant: "ghost", children: "\u2190 Back to home" }) }))] }), moduleName === "library" && params.view !== "opac" && _jsx(LibrarySearch, {})] }));
 }

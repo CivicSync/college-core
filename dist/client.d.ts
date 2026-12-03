@@ -1,4 +1,4 @@
-import type { Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse, Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage, GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody, PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou } from './models.js';
+import type { AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse, Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage, GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody, PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou } from './models.js';
 export interface CollegeClientOptions {
     /** Server origin, /api root, or complete /api/v3/public URL. */
     baseUrl: string;
@@ -100,13 +100,15 @@ export declare function createCollegeClient(options: CollegeClientOptions): {
         dynamicChildren: (sdid: string, query?: Query & {
             parent_key?: string;
         }) => Envelope<List<"data_list", DynamicTab>>;
-        moduleTabs: (lcid: string, query?: Query & {
+        moduleTabs: <Tab extends DynamicTab = DynamicTab>(id: string, query?: Query & {
             is_flow?: string;
             module_type?: string;
-        }) => Envelope<List<"dynamic_tab", DynamicTab>>;
-        moduleChildren: (mdi: string, query?: Query & {
+        }) => Envelope<List<"dynamic_tab", Tab>>;
+        moduleChildren: <Tab extends DynamicTab = DynamicTab>(mdi: string, query?: Query & {
             parent_key?: string;
-        }) => Envelope<List<"data_list", DynamicTab>>;
+        }) => Envelope<List<"data_list", Tab>>;
+        academicTabs: (instituteId: string) => Envelope<List<"dynamic_tab", AcademicRecord>>;
+        academicChildren: (tabId: string, parentKey?: string) => Envelope<List<"data_list", AcademicRecord>>;
         studentCorner: (lcid: string) => Envelope<List<"student_corner", JsonRecord>>;
         governingCategories: (lcid: string, query?: PaginationQuery) => Envelope<List<"category_list", JsonRecord>>;
         governingBody: (lcid: string, cid: string, query?: PaginationQuery) => Envelope<List<"category_body_list", JsonRecord>>;

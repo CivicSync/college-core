@@ -17,6 +17,9 @@ export interface ContentItem {
   files?: { label: string; url: string }[];
   children?: ContentItem[];
   meta?: string[];
+  /** A distinct published link on a record whose primary action opens its children. */
+  externalHref?: string;
+  academic?: { isNested: boolean; isSyllabus: boolean };
   /** The inquiry route uses the application's admission administrator, not the institute ID. */
   admissionAdminId?: string;
 }
@@ -59,6 +62,7 @@ export interface WebsitePage {
   hasMore?: boolean;
   total?: number;
   warnings?: string[];
+  breadcrumbs?: { label: string; href: string }[];
 }
 
 export type WebsitePageParams = Record<string, string | number | undefined>;
@@ -271,19 +275,21 @@ async function collectItems(
 }
 
 /** Loads dependent type names, then their departments, together with independent departments. */
-async function departmentItems(client: CollegeClient, tenant: TenantContext, onWarning?: (message: string) => void): Promise<ContentItem[]> {
+async function departmentItems(client: CollegeClient, tenant: TenantContext, onWarning?: (message: string) => void, dependentType?: string): Promise<ContentItem[]> {
   const options = contentOptions(client, 'department');
+  const byType = async (type: string) => {
+    const response = await client.landing.pinnedDepartment(tenant.instituteId, { type });
+    const groups = groupDepartments(list(response.ins).map(record), { host: tenant.host, dependentType: type });
+    return [
+      ...normalizeContent(groups.regular, options).map((item) => ({ ...item, meta: [...(item.meta ?? []), type] })),
+      ...normalizeContent(groups.selfFinancing, options).map((item) => ({ ...item, meta: [...(item.meta ?? []), type, 'Self-financing'] })),
+    ];
+  };
+  if (dependentType) return byType(dependentType);
   const dependent = async () => {
     const rows = list((await client.landing.pinnedDepartments(tenant.instituteId, { flow: 'DEPENDENT' })).ins);
     const types = rows.filter((item): item is string => typeof item === 'string');
-    const children = await collectItems(types.map((type) => [type, async () => {
-      const response = await client.landing.pinnedDepartment(tenant.instituteId, { type });
-      const groups = groupDepartments(list(response.ins).map(record), { host: tenant.host, dependentType: type });
-      return [
-        ...normalizeContent(groups.regular, options).map((item) => ({ ...item, meta: [...(item.meta ?? []), type] })),
-        ...normalizeContent(groups.selfFinancing, options).map((item) => ({ ...item, meta: [...(item.meta ?? []), type, 'Self-financing'] })),
-      ];
-    }]), onWarning);
+    const children = await collectItems(types.map((type) => [type, () => byType(type)]), onWarning);
     return [...normalizeContent(rows.filter((item) => typeof item !== 'string'), options), ...children];
   };
   return collectItems([
@@ -456,12 +462,25 @@ export async function loadWebsitePage(
       const announcement = (await client.institutes.announcement(required(id, 'Announcement'))).announcement;
       return page(textAt(announcement, titleKeys) || 'Announcement', announcement);
     }
-    case 'departments':
-      return { title: 'Academic departments', items: await departmentItems(client, tenant) };
+    case 'departments': {
+      const type = typeof params.type === 'string' ? params.type.trim() : undefined;
+      return { title: type || 'Academic departments', items: await departmentItems(client, tenant, undefined, type) };
+    }
     case 'department': {
       if (!id) return { title: 'Academic departments', items: await departmentItems(client, tenant) };
       const departmentId = required(id, 'Department');
       const response = (await client.site.department(departmentId)).department_site;
+      const title = textAt(response, ['department_name', 'dName']) || 'Department';
+      const sectionKeys: Record<string, string[]> = {
+        about: ['about'], 'vision-mission': ['department_vision', 'department_vission', 'department_mission'],
+        'po-pso': ['po_pso'], message: ['department_hod_message', 'hod_message', 'hod_message_message'],
+        syllabus: ['syllabus'], laboratory: ['laboratory'], achievement: ['student_achievements'], contact: ['department_contact'],
+        sops: ['sops'], 'e-pedagogy': ['e_pedagogy'],
+      };
+      const selected = typeof params.tab === 'string' && Object.hasOwn(sectionKeys, params.tab) ? sectionKeys[params.tab] : undefined;
+      if (selected) {
+        return { title, items: sections(Object.fromEntries(selected.map(key => [key, response[key]])), options) };
+      }
       const items = sections(response, { ...options, defaultTitle: 'About the department' });
       items.push(
         { id: 'department-faculty', title: 'Faculty', description: 'Meet the department’s faculty.', href: explore('faculty', departmentId) },
@@ -469,7 +488,7 @@ export async function loadWebsitePage(
         { id: 'department-mous', title: 'Collaborations and MOUs', description: '', href: explore('mous', departmentId) },
         { id: 'department-fees', title: 'Fee structures', description: '', href: explore('fees', departmentId) },
       );
-      return { title: textAt(response, ['department_name', 'dName']) || 'Department', items };
+      return { title, items };
     }
     case 'faculty': {
       // Source college sites fetch their complete published directory before local classification/search.

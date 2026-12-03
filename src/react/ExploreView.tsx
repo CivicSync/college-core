@@ -38,7 +38,7 @@ const sectionTitles: Record<string, string> = {
   administration: "Administration", accreditation: "Accreditation", governance: "Governance",
   iqac: "IQAC", naac: "NAAC", aqar: "AQAR", nirf: "NIRF", rnd: "Research and development",
   "research-papers": "Research papers", "student-corner": "Student Corner", dynamic: "Resources",
-  alumni: "Alumni", committee: "Committees",
+  alumni: "Alumni", committee: "Committees", "academic-tabs": "Academics", "academic-tab": "Academic resources",
 };
 const cardGrids = new Set(["departments", "applications", "documents", "fees", "mous", "mou-batches"]);
 
@@ -77,6 +77,7 @@ function RecordView() {
     if (key !== "module") params[key] = value;
   });
   const moduleName = search.get("module") ?? "";
+  const academic = moduleName === "academic-tabs" || moduleName === "academic-tab";
   const registration = moduleName === "alumni" && params.view === "registration";
   const directory = (moduleName === "faculty" || moduleName === "staff") && !params.id;
   const viewer = moduleName === "viewer";
@@ -91,10 +92,10 @@ function RecordView() {
   if (viewer) body = <DocumentViewer file={String(params.file ?? "")} />;
   else if (registration) body = tenant?.alumniId ? <AlumniRegistration /> : <LiveEmpty>Alumni registration is not available for this college.</LiveEmpty>;
   else if (directory) body = <FacultyDirectory initialCategory={String(params.category ?? "teaching")} />;
-  else if (empty) body = <LiveEmpty actions>{moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined}</LiveEmpty>;
+  else if (empty) body = <LiveEmpty actions>{academic ? "The college has not published resources for this section." : moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined}</LiveEmpty>;
   else if (query.status === "error") body = <LiveError error={query.error} onRetry={query.refetch} />;
   else if (query.status !== "success" || !query.data) body = <LiveLoading />;
-  else if (params.id && query.data.items.length === 1 && !query.data.items[0]!.children?.length) {
+  else if (!academic && (params.id || params.programme) && query.data.items.length === 1 && !query.data.items[0]!.children?.length) {
     // One record (a notice, event, …): show its document itself, not a list card.
     body = (
       <ContentDetail
@@ -116,12 +117,13 @@ function RecordView() {
       />
     );
   }
-  const detail = viewer || Boolean(params.id) && query.status === "success" && query.data?.items.length === 1 && !query.data.items[0]!.children?.length;
+  const detail = viewer || !academic && Boolean(params.id || params.programme) && query.status === "success" && query.data?.items.length === 1 && !query.data.items[0]!.children?.length;
+  const breadcrumbs = query.data?.breadcrumbs ?? (parent ? [{ label: parent.label, href: `${explorePath}?module=${parent.module}` }] : []);
 
   return (
     <>
       <PageHero title={pageTitle} breadcrumbs={[
-        ...(parent ? [{ label: parent.label, href: `${explorePath}?module=${parent.module}` }] : []),
+        ...breadcrumbs,
         { label: crumb(pageTitle) },
       ]} />
       <Section tone="white" reveal={false}>

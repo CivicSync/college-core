@@ -234,8 +234,9 @@ export function ContentCard({
           )}
         </h3>
         {item.description && (
-          <ContentText text={item.description} linkUrls={!item.href} className={cn("mt-2", item.href && (media ? "line-clamp-3" : "line-clamp-4"))} />
+          <ContentText text={item.description} linkUrls={!item.href || Boolean(item.academic)} className={cn("mt-2", item.href && !item.academic && (media ? "line-clamp-3" : "line-clamp-4"))} />
         )}
+        {item.externalHref && <ItemLink href={item.externalHref} className="relative z-10 mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline">Open external resource <span aria-hidden>↗</span></ItemLink>}
         {media ? (
           (previewable || detailsHref || (attachments.length > 0 && !previewable)) && (
             <div className="relative z-10 mt-4 flex flex-wrap gap-2">
@@ -306,6 +307,7 @@ function NestedContent({ items }: { items: ContentItem[] }) {
     {items.map(item => <li key={item.id} className="min-w-0 [overflow-wrap:anywhere]">
       {item.children?.length ? <details>
         <summary className="min-h-11 cursor-pointer py-2 font-semibold text-primary">{item.title}</summary>
+        {item.href && <ItemLink href={item.href} className="inline-block py-2 font-semibold text-primary hover:underline">View details</ItemLink>}
         {item.description && <ContentText text={item.description} />}
         {item.meta?.length ? <p className="my-1 flex flex-wrap gap-x-3 gap-y-1 text-slate-muted">{item.meta.map(m => <span key={m}>{m}</span>)}</p> : null}
         {item.image && <Image src={item.image} alt="" width={800} height={600} unoptimized className="my-2 h-auto max-h-80 max-w-full object-contain" />}

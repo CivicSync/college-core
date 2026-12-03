@@ -34,7 +34,7 @@ export function presentableItems(items: ContentItem[]): ContentItem[] {
     const description = contentText(item.description);
     const meta = item.meta?.map(contentText).filter(Boolean);
     const children = item.children ? presentableItems(item.children) : undefined;
-    const hasContent = description || item.image || item.files?.length || item.href || meta?.length || children?.length;
+    const hasContent = description || item.image || item.files?.length || item.href || item.externalHref || meta?.length || children?.length;
     if (!hasContent && (!title || /^(?:information|department contacts|library contacts)$/i.test(title) || item.children?.length)) return [];
     return [{ ...item, title: title || 'Information', description, meta, children }];
   });

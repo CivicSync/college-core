@@ -14,6 +14,12 @@ export interface ContentItem {
     }[];
     children?: ContentItem[];
     meta?: string[];
+    /** A distinct published link on a record whose primary action opens its children. */
+    externalHref?: string;
+    academic?: {
+        isNested: boolean;
+        isSyllabus: boolean;
+    };
     /** The inquiry route uses the application's admission administrator, not the institute ID. */
     admissionAdminId?: string;
 }
@@ -66,6 +72,10 @@ export interface WebsitePage {
     hasMore?: boolean;
     total?: number;
     warnings?: string[];
+    breadcrumbs?: {
+        label: string;
+        href: string;
+    }[];
 }
 export type WebsitePageParams = Record<string, string | number | undefined>;
 /** Normalizes public content recursively without modifying API objects or trusting backend HTML. */

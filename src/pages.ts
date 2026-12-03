@@ -1,3 +1,4 @@
+import { loadAcademicPage } from './academic.js';
 import { DEFAULT_ASSET_BASE_URL } from './config.js';
 import type { CollegeClient } from './client.js';
 import { CollegeApiError } from './errors.js';
@@ -70,6 +71,10 @@ async function loadCollegePageContent(
   };
   const selection = typeof params.active === "string" ? params.active : "";
 
+  if (module === "academic-tabs" || module === "academic-tab") {
+    return loadAcademicPage(client, tenant, module, params, explorePath);
+  }
+
   if (module === "alumni-departments") {
     // Registration uses the complete institute directory, including departments
     // that the college has not pinned in its public navigation.
@@ -123,17 +128,24 @@ async function loadCollegePageContent(
   }
   if (module === "courses" || module === "course") {
     const courses = rows(control.academic_courses_desk);
-    const selected = params.id ? courses.filter(c => c._id === params.id) : courses;
-    const items: ContentItem[] = selected.map((c, index) => ({
-      id: String(c._id ?? index), title: clean(c.head_name) || "Academic programme", description: clean(c.head_about),
-      image: asset(Array.isArray(c.head_images) ? c.head_images[0] : undefined),
-      ...(module === "courses" ? { href: href("course", { id: String(c._id) }) } : {}),
-      children: rows(c.sub_head).map((sub, i) => ({
+    const head = typeof params.id === "string" ? params.id.toLowerCase() : undefined;
+    const programme = typeof params.programme === "string" ? params.programme : undefined;
+    const selected = head ? courses.filter(course => [course._id, course.head_name].some(value => typeof value === "string" && value.trim().toLowerCase() === head.trim())) : courses;
+    const items = selected.flatMap<ContentItem>((course, index) => {
+      const headId = typeof course._id === "string" ? course._id : undefined;
+      const programmeItems = rows(course.sub_head).map((sub, i) => ({
         id: String(sub._id ?? `programme-${i}`), title: clean(sub.sub_head_title_main ?? sub.sub_head_title),
-        description: clean(sub.sub_head_body), image: asset(sub.sub_heading_image),
-        children: normalize(sub.sub_topic),
-      })),
-    }));
+        description: clean(sub.sub_head_body), image: asset(sub.sub_heading_image), children: normalize(sub.sub_topic),
+        ...(headId && typeof sub._id === "string" ? { href: href("course", { id: headId, programme: sub._id }) } : {}),
+      }));
+      if (programme && programme !== "about") return programmeItems.filter(sub => sub.id === programme || sub.title === programme).map(({ href: _href, ...sub }) => sub);
+      return [{
+        id: headId ?? String(index), title: clean(course.head_name) || "Academic programme", description: clean(course.head_about),
+        image: asset(Array.isArray(course.head_images) ? course.head_images[0] : undefined),
+        ...(module === "courses" && headId ? { href: href("course", { id: headId }) } : {}),
+        children: programme === "about" ? undefined : programmeItems,
+      }];
+    });
     return { title: items.length === 1 ? items[0]!.title : "Academic programmes", items };
   }
   if (module === "alumni" && params.view === "feedback" && tenant.alumniId) {
@@ -282,7 +294,7 @@ async function loadCollegePageContent(
       } catch { /* Keep the loaded department content available if the directory fails. */ }
     }
     result.items = result.items.map(item => item.id === "department-mous" ? { ...item, href: href("mou-batches", { id: params.id }) } : item);
-    result.items.push({ id: "department-projects", title: "Projects", description: "", href: href("projects", { sid: params.id, flow: "DEPARTMENT" }) });
+    if (!params.tab) result.items.push({ id: "department-projects", title: "Projects", description: "", href: href("projects", { sid: params.id, flow: "DEPARTMENT" }) });
   }
   // Return every nested document. Leaf links are retained by the recursive renderer.
   if (module === "alumni" && !params.view) result.items.push({ id: "register-alumni", title: "Alumni registration", description: "", href: href("alumni", { view: "registration" }) });
