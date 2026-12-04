@@ -151,4 +151,12 @@ export function enabledModules(profile) {
     }
     return result;
 }
+/** A notice is active unless it says otherwise: old notices have no is_active. */
+export function isActiveFlashNotice(notice) {
+    return !!notice && notice.is_active !== false;
+}
+/** The notices the opener popup may show, in server order. */
+export function activeFlashNotices(notices) {
+    return Array.isArray(notices) ? notices.filter(isActiveFlashNotice) : [];
+}
 //# sourceMappingURL=helpers.js.map

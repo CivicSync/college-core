@@ -1,4 +1,4 @@
-import type { WebsiteProfile } from './models.js';
+import type { SiteFlashNotice, WebsiteProfile } from './models.js';
 
 export interface SafeUrlOptions {
   baseUrl?: string;
@@ -145,4 +145,14 @@ export function enabledModules(profile: WebsiteProfile): Record<string, boolean>
     result[key] = result.iqac !== false && current[key] !== false && legacy[key] !== false;
   }
   return result;
+}
+
+/** A notice is active unless it says otherwise: old notices have no is_active. */
+export function isActiveFlashNotice(notice: Pick<SiteFlashNotice, 'is_active'> | null | undefined): boolean {
+  return !!notice && notice.is_active !== false;
+}
+
+/** The notices the opener popup may show, in server order. */
+export function activeFlashNotices<T extends Pick<SiteFlashNotice, 'is_active'>>(notices: readonly T[] | null | undefined): T[] {
+  return Array.isArray(notices) ? notices.filter(isActiveFlashNotice) : [];
 }

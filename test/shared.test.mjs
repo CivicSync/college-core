@@ -145,7 +145,7 @@ test('loadCollegePage: Somani infrastructure, student zone and institute activit
 
 test('loadCollegePage: flash notice, news, side events, home blocks', async () => {
   const { client, calls } = mockClient({
-    [`/site/institute/${institute}/opener`]: { institute: { site_flash_notice: [{ _id: id(30), notice_title: 'Admissions open', notice_image: 'flash.jpg' }, { _id: id(31) }] } },
+    [`/site/institute/${institute}/opener`]: { institute: { site_flash_notice: [{ _id: id(30), notice_title: 'Admissions open', notice_image: 'flash.jpg' }, { _id: id(31) }, { _id: id(35), notice_title: 'Old exam form', notice_image: 'old.jpg', is_active: false }, { _id: id(36), notice_title: 'Fee notice', notice_image: 'fee.jpg', notice_button_link: 'https://college.example/fees', is_active: true }] } },
     [`/event/dashboard/${institute}/all/ins/posts`]: { post: [{ _id: id(32), title: 'Convocation' }], postCount: 11, totalPage: 2 },
     [`/event/dashboard/${eventManager}/all/side/event`]: { all_side: [{ _id: id(33), event_name: 'Fest' }] },
     [`/site/principal/message/list/${institute}/query`]: { home_principal_message_list: [] },
@@ -153,7 +153,8 @@ test('loadCollegePage: flash notice, news, side events, home blocks', async () =
   });
   const t = tenant();
   const flash = await loadCollegePage(client, t, 'flash-notice');
-  assert.deepEqual(flash.items.map((i) => [i.title, i.image]), [['Admissions open', 'https://cdn.example/flash.jpg']]);
+  assert.deepEqual(flash.items.map((i) => [i.title, i.image]), [['Admissions open', 'https://cdn.example/flash.jpg'], ['Fee notice', 'https://cdn.example/fee.jpg']]);
+  assert.equal(flash.items[1].href, 'https://college.example/fees');
   const news = await loadCollegePage(client, t, 'news', { page: 1, limit: 10 });
   assert.equal(news.total, 11); assert.equal(news.hasMore, true);
   const side = await loadCollegePage(client, t, 'side-events');

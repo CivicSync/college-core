@@ -1,4 +1,4 @@
-import type { WebsiteProfile } from './models.js';
+import type { SiteFlashNotice, WebsiteProfile } from './models.js';
 export interface SafeUrlOptions {
     baseUrl?: string;
     allowMailto?: boolean;
@@ -26,4 +26,8 @@ export declare function normalizePagination(page?: unknown, limit?: unknown): Pa
 export declare function paginate<T>(items: readonly T[], page?: unknown, limit?: unknown): PaginatedItems<T>;
 /** Missing switches are enabled; only explicit false disables a module. */
 export declare function enabledModules(profile: WebsiteProfile): Record<string, boolean>;
+/** A notice is active unless it says otherwise: old notices have no is_active. */
+export declare function isActiveFlashNotice(notice: Pick<SiteFlashNotice, 'is_active'> | null | undefined): boolean;
+/** The notices the opener popup may show, in server order. */
+export declare function activeFlashNotices<T extends Pick<SiteFlashNotice, 'is_active'>>(notices: readonly T[] | null | undefined): T[];
 //# sourceMappingURL=helpers.d.ts.map

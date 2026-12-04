@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CollegeApiError, assetUrl, enabledModules, normalizePagination, paginate, plainText,
+  CollegeApiError, activeFlashNotices, assetUrl, enabledModules, isActiveFlashNotice, normalizePagination, paginate, plainText,
   resolveTenant, safeUrl, tenantFromResponses,
 } from '../dist/index.js';
 
@@ -137,4 +137,16 @@ test('pagination applies API defaults and slices without mutating source content
   const items = Object.freeze(['a', 'b', 'c', 'd', 'e']);
   assert.deepEqual(paginate(items, 2, 2), { page: 2, limit: 2, items: ['c', 'd'], total: 5, totalPages: 3 });
   assert.deepEqual(paginate(items, 4, 2).items, []);
+});
+
+test('flash notices are active unless is_active is false', () => {
+  assert.equal(isActiveFlashNotice({}), true);
+  assert.equal(isActiveFlashNotice({ is_active: true }), true);
+  assert.equal(isActiveFlashNotice({ is_active: false }), false);
+  assert.equal(isActiveFlashNotice(null), false);
+  const notices = [{ _id: 'a' }, { _id: 'b', is_active: false }, { _id: 'c', is_active: true }];
+  assert.deepEqual(activeFlashNotices(notices).map((n) => n._id), ['a', 'c']);
+  assert.deepEqual(activeFlashNotices([{ is_active: false }]), []);
+  assert.deepEqual(activeFlashNotices(undefined), []);
+  assert.deepEqual(activeFlashNotices({}), []);
 });

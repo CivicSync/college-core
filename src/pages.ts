@@ -3,7 +3,7 @@ import { DEFAULT_ASSET_BASE_URL } from './config.js';
 import type { CollegeClient } from './client.js';
 import { CollegeApiError } from './errors.js';
 import { staffFullName } from './domain.js';
-import { assetUrl } from './helpers.js';
+import { activeFlashNotices, assetUrl } from './helpers.js';
 import type { JsonRecord } from './models.js';
 import { cleanText as clean, findContentItem as find, presentableItems } from './presentation.js';
 import type { TenantContext } from './tenant.js';
@@ -211,10 +211,10 @@ async function loadCollegePageContent(
   }
   if (module === "flash-notice") {
     const { institute } = await client.site.opener(tenant.instituteId);
-    const notices = rows(record(institute).site_flash_notice);
+    const notices = activeFlashNotices(rows(record(institute).site_flash_notice));
     return { title: "Announcement", items: notices.flatMap((notice, index) => {
       const image = asset(notice.notice_image);
-      return image ? [{ id: String(notice._id ?? `flash-${index}`), title: clean(notice.notice_title ?? notice.title) || "Announcement", description: clean(notice.notice_description ?? notice.description), image, ...(notice.notice_link ? { href: String(notice.notice_link) } : {}) }] : [];
+      return image ? [{ id: String(notice._id ?? `flash-${index}`), title: clean(notice.notice_title ?? notice.title) || "Announcement", description: clean(notice.notice_description ?? notice.description), image, ...((notice.notice_button_link ?? notice.notice_link) ? { href: String(notice.notice_button_link ?? notice.notice_link) } : {}) }] : [];
     }) };
   }
   if (module === "home-about" || module === "principal-messages") {

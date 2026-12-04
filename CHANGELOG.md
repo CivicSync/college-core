@@ -2,6 +2,17 @@
 
 All notable changes to `@college/core`. Versions follow [SemVer](https://semver.org).
 
+## 1.3.0 — 2026-12-04
+
+### Changed
+
+- `TenantFlashNotice` and the `flash-notice` page show only active notices (`is_active !== false`; notices without the flag count as active). The dialog lists every active notice with its title, image and button link (`notice_button_name` / `notice_button_link`) and does not open when none is active.
+- `flash-notice` page items link to `notice_button_link` (falling back to the older `notice_link`).
+
+### Added
+
+- `SiteFlashNotice` type (`Institute.site_flash_notice`), `isActiveFlashNotice` and `activeFlashNotices`.
+
 ## 1.2.0 — 2026-12-03
 
 ### Added

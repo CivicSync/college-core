@@ -35,6 +35,16 @@ export interface Institute extends Entity {
     eventManagerDepart?: EntityRef[];
     iqac_module?: EntityRef[];
     departments?: Department[];
+    site_flash_notice?: SiteFlashNotice[];
+}
+/** Opener popup notice. The public reader returns inactive notices too. */
+export interface SiteFlashNotice extends Entity {
+    notice_title?: string;
+    notice_image?: string;
+    notice_button_name?: string;
+    notice_button_link?: string;
+    /** Missing on notices created before the flag existed; those are active. */
+    is_active?: boolean;
 }
 export interface DomainMapping extends Entity {
     link_up?: Institute | string;
