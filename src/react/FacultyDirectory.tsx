@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Section } from "./Section.js";
-import { useWebsitePage } from "./hooks.js";
+import { useDebouncedValue, useWebsitePage } from "./hooks.js";
 import { cn } from "./cn.js";
 import { ContentList } from "./ContentList.js";
 import { LiveError, LiveLoading, LiveEmpty } from "./LiveState.js";
@@ -18,7 +18,10 @@ export function FacultyDirectory({ initialCategory = "teaching" }: { initialCate
   const [category, setCategory] = useState<(typeof categories)[number]["key"]>(initialCategory === "non-teaching" || initialCategory === "other" ? initialCategory : "teaching");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(12);
-  const query = useWebsitePage("staff", { category, search, page: 1, limit });
+  const term = useDebouncedValue(search.trim());
+  const query = useWebsitePage("staff", { category, search: term, page: 1, limit }, { keepPrevious: true });
+  // The list on screen stays put while a filter or "Show more" loads.
+  const updating = query.status === "loading" || search.trim() !== term;
 
   if (query.status === "idle") return null;
 
@@ -26,13 +29,12 @@ export function FacultyDirectory({ initialCategory = "teaching" }: { initialCate
     <Section tone="white" reveal={false}>
       {/* The PageHero above already titles this page "Faculty & staff"; no second heading here. */}
       <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted-light p-3 sm:p-4">
-        <div role="tablist" aria-label="Staff category" className="flex min-w-0 flex-wrap gap-2">
+        <div role="group" aria-label="Staff category" className="flex min-w-0 flex-wrap gap-2">
           {categories.map((c) => (
             <button
               key={c.key}
-              role="tab"
               type="button"
-              aria-selected={category === c.key}
+              aria-pressed={category === c.key}
               onClick={() => { setCategory(c.key); setLimit(12); }}
               className={cn(
                 "min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
@@ -55,30 +57,32 @@ export function FacultyDirectory({ initialCategory = "teaching" }: { initialCate
       </div>
       {query.status === "error" ? (
         <LiveError error={query.error} onRetry={query.refetch} />
-      ) : query.status !== "success" ? (
+      ) : !query.data ? (
         <LiveLoading />
-      ) : query.data?.items.length ? (
-        <>
+      ) : query.data.items.length ? (
+        <div aria-busy={updating}>
           {query.data.total != null && (
             <p className="mb-4 text-sm text-slate-muted" aria-live="polite">
-              Showing <span className="font-semibold text-slate">{query.data.items.length}</span> of{" "}
+              {updating ? "Updating the list…" : <>Showing <span className="font-semibold text-slate">{query.data.items.length}</span> of{" "}
               <span className="font-semibold text-slate">{query.data.total}</span> {categories.find((c) => c.key === category)?.label.toLowerCase()} staff
-              {search.trim() && <> matching “{search.trim()}”</>}
+              {term && <> matching “{term}”</>}</>}
             </p>
           )}
-          <ContentList items={query.data.items} layout="people" />
+          <ContentList items={query.data.items} layout="people" className={cn("transition-opacity", updating && "opacity-60")} />
           {query.data.hasMore && (
             <button
               type="button"
               onClick={() => setLimit((l) => l + 12)}
               className="mx-auto mt-8 flex min-h-11 items-center rounded-full border border-primary px-6 text-sm font-semibold text-primary-dark transition-colors hover:bg-primary hover:text-on-primary"
             >
-              Show more ({query.data.total! - query.data.items.length} more)
+              Show more{query.data.total != null && ` (${query.data.total - query.data.items.length} more)`}
             </button>
           )}
-        </>
+        </div>
+      ) : updating ? (
+        <LiveLoading />
       ) : (
-        <LiveEmpty>{search.trim() ? `No staff named “${search.trim()}” in this category. Check the spelling or try another category.` : "No staff have been published in this category yet."}</LiveEmpty>
+        <LiveEmpty>{term ? `No staff named “${term}” in this category. Check the spelling or try another category.` : "No staff have been published in this category yet."}</LiveEmpty>
       )}
     </Section>
   );

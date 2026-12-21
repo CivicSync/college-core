@@ -9,12 +9,15 @@ export interface SafeUrlOptions {
 const controlCharacters = /[\u0000-\u001f\u007f-\u009f]/;
 const encodedControlCharacters = /%(?:0[0-9a-f]|1[0-9a-f]|7f)/i;
 const scheme = /^[a-z][a-z\d+.-]*:/i;
+/** Editors often type `www.example.com`; without a scheme it would open as a page of this site. */
+const bareWebsite = /^www\.[^\s/]+\.[a-z]{2,}/i;
 
 /** Accepts navigable URLs without depending on a browser or DOM. */
 export function safeUrl(value: unknown, options: SafeUrlOptions = {}): string | undefined {
   if (typeof value !== 'string' || controlCharacters.test(value)) return undefined;
-  const text = value.trim();
-  if (!text || text.includes('\\') || text.startsWith('//') || encodedControlCharacters.test(text)) return undefined;
+  const typed = value.trim();
+  if (!typed || typed.includes('\\') || typed.startsWith('//') || encodedControlCharacters.test(typed)) return undefined;
+  const text = bareWebsite.test(typed) ? `https://${typed}` : typed;
 
   if (scheme.test(text)) {
     let parsed: URL;
@@ -37,6 +40,11 @@ export function safeUrl(value: unknown, options: SafeUrlOptions = {}): string | 
   return text.replace(/ /g, '%20');
 }
 
+/** Uploaded names such as `100% result.pdf` hold a literal percent sign, not an escape. */
+function decodeSegment(segment: string): string {
+  try { return decodeURIComponent(segment); } catch { return segment; }
+}
+
 /** Resolves a storage key beneath its CDN base; absolute HTTP(S) assets remain absolute. */
 export function assetUrl(key: unknown, baseUrl: string): string | undefined {
   if (typeof key !== 'string' || controlCharacters.test(key)) return undefined;
@@ -52,22 +60,37 @@ export function assetUrl(key: unknown, baseUrl: string): string | undefined {
   const segments = keyPath.split('/');
   try {
     if (segments.some((segment) => {
-      const decoded = decodeURIComponent(segment);
+      const decoded = decodeSegment(segment);
       return decoded === '.' || decoded === '..' || decoded.includes('/') || decoded.includes('\\');
     })) return undefined;
     const parsedBase = new URL(base);
     parsedBase.search = '';
     parsedBase.hash = '';
     if (!parsedBase.pathname.endsWith('/')) parsedBase.pathname += '/';
-    const encodedKey = segments.map((segment) => encodeURIComponent(decodeURIComponent(segment))).join('/');
+    const encodedKey = segments.map((segment) => encodeURIComponent(decodeSegment(segment))).join('/');
     return new URL(encodedKey, parsedBase).href;
   } catch { return undefined; }
 }
 
 const namedEntities: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
-  ndash: '–', mdash: '—', hellip: '…', copy: '©', reg: '®',
+  ndash: '–', mdash: '—', hellip: '…', copy: '©', reg: '®', trade: '™',
+  lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„', laquo: '«', raquo: '»',
+  bull: '•', middot: '·', deg: '°', times: '×', divide: '÷', plusmn: '±', sect: '§', para: '¶',
+  frac12: '½', frac14: '¼', frac34: '¾', sup2: '²', sup3: '³', larr: '←', rarr: '→',
+  pound: '£', euro: '€', yen: '¥', cent: '¢', ensp: ' ', emsp: ' ', thinsp: ' ', shy: '',
+  zwnj: '\u200c', zwj: '\u200d',
 };
+
+/** Windows-1252 characters 128–159. Node 20's TextDecoder decodes this range incorrectly. */
+const windows1252 = '€ ‚ƒ„…†‡ˆ‰Š‹Œ Ž  ‘’“”•–—˜™š›œ žŸ';
+
+function characterReference(codePoint: number): string {
+  // HTML reads 128–159 as Windows-1252; text pasted from Word uses these for quotes and dashes.
+  if (codePoint >= 0x80 && codePoint <= 0x9f) return windows1252[codePoint - 0x80]!;
+  return codePoint > 0 && codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+    ? String.fromCodePoint(codePoint) : ' ';
+}
 
 /** Extracts a plain-text preview. Render the result as text, never as trusted HTML. */
 export function plainText(value: unknown, options: { preserveLineBreaks?: boolean } = {}): string {
@@ -78,16 +101,16 @@ export function plainText(value: unknown, options: { preserveLineBreaks?: boolea
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(?:br\b[^>]*|\/(?:p|div|li)\s*)>/gi, options.preserveLineBreaks ? '\n' : ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+    // Only real tags: "attendance < 75%" is text.
+    .replace(/<\/?[a-z!?][^>]*>/gi, ' ')
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+\d*);/gi, (entity, name: string) => {
       if (name.startsWith('#')) {
-        const codePoint = name[1]?.toLowerCase() === 'x'
+        return characterReference(name[1]?.toLowerCase() === 'x'
           ? Number.parseInt(name.slice(2), 16)
-          : Number.parseInt(name.slice(1), 10);
-        return codePoint > 0 && codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
-          ? String.fromCodePoint(codePoint) : ' ';
+          : Number.parseInt(name.slice(1), 10));
       }
-      return namedEntities[name.toLowerCase()] ?? entity;
+      const key = name.toLowerCase();
+      return Object.hasOwn(namedEntities, key) ? namedEntities[key]! : entity;
     });
   return options.preserveLineBreaks
     ? text.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim()

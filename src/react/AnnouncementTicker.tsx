@@ -12,6 +12,7 @@ type TickerItem = {
  * and freezes for reduced-motion users.
  */
 export function AnnouncementTicker({ items }: { items: TickerItem[] }) {
+  if (!items.length) return null;
   // Each run repeats the items so a single run stays wider than the viewport
   // (the -50% marquee loop is only seamless when one run ≥ viewport width).
   const repeated = [...items, ...items, ...items];

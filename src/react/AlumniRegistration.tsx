@@ -46,20 +46,21 @@ export function AlumniRegistration() {
     >
       <div className="grid gap-4 sm:grid-cols-2">
         {[
-          ["name", "Full name", "text", true],
-          ["email", "Email", "email", true],
-          ["phone", "Phone", "tel", true],
-          ["pass_year", "Year of passing", "text", true],
-          ["company_name", "Organisation / hospital", "text", false],
-          ["company_location", "Work location", "text", false],
-          ["higher_study", "Higher studies (if any)", "text", false],
-        ].map(([name, label, type, required]) => (
-          <div key={name as string} className="min-w-0">
+          { name: "name", label: "Full name", required: true, autoComplete: "name" },
+          { name: "email", label: "Email", type: "email", required: true, autoComplete: "email" },
+          // Only the last ten digits are sent; a shorter number would reach the college unusable.
+          { name: "phone", label: "Phone", type: "tel", required: true, autoComplete: "tel", pattern: "(?:\\D*\\d){10,15}\\D*", title: "Enter a phone number with at least 10 digits" },
+          { name: "pass_year", label: "Year of passing", required: true },
+          { name: "company_name", label: "Organisation / hospital", autoComplete: "organization" },
+          { name: "company_location", label: "Work location" },
+          { name: "higher_study", label: "Higher studies (if any)" },
+        ].map(({ name, label, type = "text", ...field }) => (
+          <div key={name} className="min-w-0">
             <label className="mb-1.5 block text-sm font-medium text-slate" htmlFor={`al-${name}`}>
-              {label as string}
-              {required && <span className="text-accent-foreground"> *</span>}
+              {label}
+              {field.required && <span className="text-accent-foreground"> *</span>}
             </label>
-            <input id={`al-${name}`} name={name as string} type={type as string} required={required as boolean} className={input} />
+            <input id={`al-${name}`} name={name} type={type} {...field} className={input} />
           </div>
         ))}
         <div className="min-w-0">

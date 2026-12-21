@@ -1,6 +1,6 @@
 "use client";
 import { jsx as _jsx } from "react/jsx-runtime";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { resolveLegacyRoute } from "../legacy-routes.js";
 function DefaultLink({ href, children, ...props }) {
     return _jsx("a", { href: href, ...props, children: children });
@@ -38,8 +38,16 @@ const defaults = {
 };
 const CollegeUIContext = createContext(defaults);
 /** Plugs the host framework's router and image components into every @college/core UI component. */
-export function CollegeUIProvider({ children, ...config }) {
-    const value = { ...defaults, ...Object.fromEntries(Object.entries(config).filter(([, v]) => v !== undefined)) };
+export function CollegeUIProvider({ children, Link, Image, useNavigation, explorePath, contactPath, legacyRoutes }) {
+    // Stable while the configuration is unchanged, so a parent re-render does not re-render every link.
+    const value = useMemo(() => ({
+        Link: Link ?? defaults.Link,
+        Image: Image ?? defaults.Image,
+        useNavigation: useNavigation ?? defaults.useNavigation,
+        explorePath: explorePath ?? defaults.explorePath,
+        contactPath: contactPath ?? defaults.contactPath,
+        legacyRoutes: legacyRoutes ?? defaults.legacyRoutes,
+    }), [Link, Image, useNavigation, explorePath, contactPath, legacyRoutes]);
     return _jsx(CollegeUIContext.Provider, { value: value, children: children });
 }
 export function useCollegeUI() {

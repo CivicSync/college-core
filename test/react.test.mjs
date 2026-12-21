@@ -42,3 +42,17 @@ test('LiveError shows a user-facing message and retry', () => {
   assert.match(html, /Server is Busy/);
   assert.match(html, /Try again/);
 });
+
+test('an empty ticker renders nothing, and repeated breadcrumb labels are all kept', () => {
+  assert.equal(renderToStaticMarkup(h(ui.AnnouncementTicker, { items: [] })), '');
+  const items = [{ label: 'Syllabus', href: '/a' }, { label: 'Syllabus', href: '/b' }, { label: 'Syllabus' }];
+  assert.equal(renderToStaticMarkup(h(ui.Breadcrumbs, { items })).match(/Syllabus/g).length, 3);
+});
+
+test('alumni registration asks for a usable phone number', () => {
+  const html = renderToStaticMarkup(h(ui.CollegeProvider, { host: 'college.example', apiBaseUrl: 'https://api.example' }, h(ui.AlumniRegistration)));
+  const pattern = /<input[^>]*name="phone"[^>]*>/.exec(html)[0].match(/pattern="([^"]+)"/)[1];
+  const valid = new RegExp(`^(?:${pattern})$`, 'v');
+  for (const phone of ['9876543210', '+91 98765 43210', '(022) 2345-6789 0']) assert.ok(valid.test(phone), phone);
+  for (const phone of ['12345', 'call me', '']) assert.ok(!valid.test(phone), phone);
+});

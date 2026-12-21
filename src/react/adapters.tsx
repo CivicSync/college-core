@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type AnchorHTMLAttributes, type ComponentType, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type AnchorHTMLAttributes, type ComponentType, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from "react";
 import { resolveLegacyRoute } from "../legacy-routes.js";
 
 export type LinkComponentProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string; children?: ReactNode };
@@ -79,8 +79,16 @@ const defaults: Required<CollegeUIConfig> = {
 const CollegeUIContext = createContext<Required<CollegeUIConfig>>(defaults);
 
 /** Plugs the host framework's router and image components into every @college/core UI component. */
-export function CollegeUIProvider({ children, ...config }: CollegeUIConfig & { children: ReactNode }) {
-  const value = { ...defaults, ...Object.fromEntries(Object.entries(config).filter(([, v]) => v !== undefined)) } as Required<CollegeUIConfig>;
+export function CollegeUIProvider({ children, Link, Image, useNavigation, explorePath, contactPath, legacyRoutes }: CollegeUIConfig & { children: ReactNode }) {
+  // Stable while the configuration is unchanged, so a parent re-render does not re-render every link.
+  const value = useMemo<Required<CollegeUIConfig>>(() => ({
+    Link: Link ?? defaults.Link,
+    Image: Image ?? defaults.Image,
+    useNavigation: useNavigation ?? defaults.useNavigation,
+    explorePath: explorePath ?? defaults.explorePath,
+    contactPath: contactPath ?? defaults.contactPath,
+    legacyRoutes: legacyRoutes ?? defaults.legacyRoutes,
+  }), [Link, Image, useNavigation, explorePath, contactPath, legacyRoutes]);
   return <CollegeUIContext.Provider value={value}>{children}</CollegeUIContext.Provider>;
 }
 

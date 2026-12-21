@@ -33,7 +33,7 @@ export function resolveLegacyRoute(pathname: string, search = "", options: Legac
     const file = old.get("pdfKey") || old.get("file") || segments.slice(1).join("/");
     return `${explorePath}?${new URLSearchParams({ module: "viewer", file })}`;
   }
-  let moduleName = path ? modules[path] : undefined;
+  let moduleName = path && Object.hasOwn(modules, path) ? modules[path] : undefined;
   const params = new URLSearchParams(old);
   const put = (key: string, value: string | null | undefined) => { if (value) params.set(key, value); };
   const decodeSegment = (value: string | undefined) => {

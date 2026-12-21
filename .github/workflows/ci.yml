@@ -22,7 +22,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Committed dist matches sources
-        run: git diff --exit-code -- dist
+        # `git status` also reports new files that were built but never committed.
+        run: git diff --exit-code -- dist && test -z "$(git status --porcelain -- dist)"
 
   version-tag:
     if: startsWith(github.ref, 'refs/tags/v')

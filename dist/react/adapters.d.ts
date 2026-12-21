@@ -35,7 +35,7 @@ export interface CollegeUIConfig {
     legacyRoutes?: boolean;
 }
 /** Plugs the host framework's router and image components into every @college/core UI component. */
-export declare function CollegeUIProvider({ children, ...config }: CollegeUIConfig & {
+export declare function CollegeUIProvider({ children, Link, Image, useNavigation, explorePath, contactPath, legacyRoutes }: CollegeUIConfig & {
     children: ReactNode;
 }): import("react").JSX.Element;
 export declare function useCollegeUI(): Required<CollegeUIConfig>;

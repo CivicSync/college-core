@@ -2,7 +2,7 @@ import { CollegeApiError, invalidApiResponse, isId } from './errors.js';
 import { filterStaff, filterStaffByName, groupDepartments, staffFullName } from './domain.js';
 import { assetUrl, enabledModules, normalizePagination, paginate, plainText, safeUrl } from './helpers.js';
 import { resolveTenant } from './tenant.js';
-import { DEFAULT_ASSET_BASE_URL } from './config.js';
+import { DEFAULT_APPLICATION_BASE_URL, DEFAULT_ASSET_BASE_URL } from './config.js';
 const defaultCdn = DEFAULT_ASSET_BASE_URL;
 const titleKeys = [
     'insAnnTitle', 'event_name', 'dName', 'department_name', 'departmentName', 'applicationName',
@@ -285,7 +285,7 @@ async function applicationItems(client, tenant, onWarning) {
                     ...contentOptions(client), admissionAdminId,
                 }).map((item) => ({
                     ...item,
-                    href: item.href ?? `https://qvipleweb.web.app/application-form/${encodeURIComponent(item.id)}`,
+                    href: item.href ?? `${DEFAULT_APPLICATION_BASE_URL}/application-form/${encodeURIComponent(item.id)}`,
                     meta: [...(item.meta ?? []), plainText(groupRecord.group_name)].filter(Boolean),
                 }));
             });
@@ -495,7 +495,7 @@ export async function loadWebsitePage(client, tenant, module, params = {}) {
         case 'application': {
             const applicationId = required(id, 'Admission application');
             const application = (await client.admissions.application(applicationId)).oneApply;
-            const items = normalize(application).map((item) => ({ ...item, href: item.href ?? `https://qvipleweb.web.app/application-form/${applicationId}` }));
+            const items = normalize(application).map((item) => ({ ...item, href: item.href ?? `${DEFAULT_APPLICATION_BASE_URL}/application-form/${applicationId}` }));
             return { title: items[0]?.title ?? 'Admission application', items };
         }
         case 'scholarships': {

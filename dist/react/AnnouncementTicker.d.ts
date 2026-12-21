@@ -10,6 +10,6 @@ type TickerItem = {
  */
 export declare function AnnouncementTicker({ items }: {
     items: TickerItem[];
-}): import("react").JSX.Element;
+}): import("react").JSX.Element | null;
 export {};
 //# sourceMappingURL=AnnouncementTicker.d.ts.map

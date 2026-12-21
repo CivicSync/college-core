@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Link, useLocalHref } from "./adapters.js";
 import type { ContentItem } from "../index.js";
-import { formatDate, isRecent } from "../index.js";
+import { calendarDate, isRecent } from "../index.js";
 import {
   AttachmentThumb,
   isPreviewable,
@@ -35,7 +35,7 @@ export function BoardItem({
   const trigger = useRef<HTMLButtonElement>(null);
   const attachments = itemAttachments(item);
   const previewable = attachments.some(isPreviewable);
-  const date = formatDate(item.date);
+  const date = calendarDate(item.date);
   const href = useLocalHref()(item.href) ?? fallbackHref;
   const fresh = freshDays !== undefined && isRecent(item.date, freshDays);
 
@@ -47,8 +47,8 @@ export function BoardItem({
           className="flex w-14 shrink-0 flex-col items-center self-start rounded-md bg-primary py-1.5 text-center font-semibold uppercase leading-none text-on-primary"
         >
           {/* Day over a three-letter month: "SEPTEMBER" never breaks mid-word in the narrow chip. */}
-          <span className="text-lg">{date.split(" ")[0]}</span>
-          <span className="mt-1 text-[10px] tracking-[0.12em]">{date.split(" ")[1]?.slice(0, 3)}</span>
+          <span className="text-lg">{date.day}</span>
+          <span className="mt-1 text-[10px] tracking-[0.12em]">{date.month}</span>
         </time>
       )}
       <span className="min-w-0 flex-1 pt-0.5 leading-snug">

@@ -5,7 +5,7 @@ This guide adds the shared package to a new (or existing) college site. The refe
 ## 1. Install
 
 ```sh
-npm install "github:tusharbhambere/college-core#v1.1.1"
+npm install "github:tusharbhambere/college-core#v1.4.0"
 ```
 
 Requirements: Node ≥ 20 for builds and scripts, ESM imports. The React entry needs React ≥ 19.2; the stylesheet needs Tailwind CSS v4. The core entry has no dependencies and works in any framework (Vue, Svelte, Astro, plain scripts) or in Node build steps.
@@ -68,6 +68,8 @@ No adapters are required: the defaults render `<a>` and lazy `<img>` and read `w
 </CollegeProvider>
 ```
 
+`CollegeProvider` reuses successful reads for 60 seconds while the visitor moves between pages; set `cacheMs` to change this or `cacheMs={0}` to turn it off. Retries, `refetch()` and mutations always read fresh data.
+
 `CollegeUIProvider` options: `Link`, `Image`, `useNavigation`, `explorePath` (default `/explore`), `contactPath` (default `/contact`), `legacyRoutes` (translate old PVG-style URLs, default `true`).
 
 ## 4. Styles
@@ -106,7 +108,7 @@ Package links point to `/explore?module=…&id=…` (or your `explorePath`). Bui
 | `Button`, `Section`, `SectionHeading`, `PageHero`, `Breadcrumbs`, `Reveal`, `AnnouncementTicker` | Shared layout primitives |
 | `LiveLoading`, `LiveError`, `LiveEmpty` | Consistent loading / retry / empty states |
 
-Navigation and identity come from `collegeBrand(tenant, { assetBaseUrl })`: name, logo, contact details, hero images, courses, quick/footer links, home-section switches and a module-aware `nav` tree. Hooks: `useCollege()` (client, tenant, status, retry), `useWebsitePage(module, params)`, `useCollegeQuery(key, read)`, `useCollegeMutation(send)`.
+Navigation and identity come from `collegeBrand(tenant, { assetBaseUrl })`: name, logo, contact details, hero images, courses, quick/footer links, home-section switches and a module-aware `nav` tree. Hooks: `useCollege()` (client, tenant, status, retry), `useWebsitePage(module, params)`, `useCollegeQuery(key, read)`, `useCollegeMutation(send)`. For filters and "show more", pass `{ keepPrevious: true }` so the current list stays visible while the next one loads.
 
 ## 6. Without React
 

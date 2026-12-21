@@ -1,10 +1,11 @@
 "use client";
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "./adapters.js";
+import { Link, useCollegeUI } from "./adapters.js";
 import { useWebsitePage } from "./hooks.js";
-import { fileBadge, fileDisplayName, fileExtension, fileKind, formatDate } from "../index.js";
+import { calendarDate, fileBadge, fileDisplayName, fileExtension, fileKind, formatDate } from "../index.js";
 import { cn } from "./cn.js";
+import { exploreParams } from "./explore-href.js";
 /** Every file of an item (attachments first, then its cover image), de-duplicated by URL. */
 export function itemAttachments(item) {
     const sources = [
@@ -28,27 +29,19 @@ const kindLabels = {
 };
 export const kindLabel = (kind) => kindLabels[kind];
 /** `/explore?module=announcement&id=…` → the record behind a list row. */
-function exploreTarget(href) {
-    if (!href)
-        return undefined;
-    try {
-        const url = new URL(href, "https://college.invalid");
-        if (url.origin !== "https://college.invalid" || !url.pathname.replace(/\/$/, "").endsWith("/explore"))
-            return undefined;
-        const name = url.searchParams.get("module");
-        const id = url.searchParams.get("id");
-        return name && id ? { module: name, id } : undefined;
-    }
-    catch {
-        return undefined;
-    }
+function exploreTarget(href, explorePath) {
+    const params = exploreParams(href, explorePath);
+    const name = params?.get("module");
+    const id = params?.get("id");
+    return name && id ? { module: name, id } : undefined;
 }
 /**
  * List endpoints (e.g. notices) omit attachments; when `enabled`, the item's detail
  * record is read once and its files/image are merged in. Shares the detail page's query key.
  */
 export function useItemWithAttachments(item, enabled) {
-    const target = enabled && !item.files?.length && !item.image ? exploreTarget(item.href) : undefined;
+    const { explorePath } = useCollegeUI();
+    const target = enabled && !item.files?.length && !item.image ? exploreTarget(item.href, explorePath) : undefined;
     const query = useWebsitePage(target?.module ?? "", target ? { id: target.id } : {}, { skip: !target });
     const detail = query.data?.items.find((d) => d.id === item.id) ?? (query.data?.items.length === 1 ? query.data.items[0] : undefined);
     const merged = detail ? { ...item, image: item.image ?? detail.image, files: item.files ?? detail.files } : item;
@@ -151,9 +144,8 @@ export function AttachmentThumb({ attachments, className, compact, onFail }) {
 }
 /** Calendar-style tile for records without any media, keeping list rows aligned. */
 export function DateTile({ date, className, compact }) {
-    const d = date ? new Date(date) : undefined;
-    const valid = d && !Number.isNaN(d.getTime());
-    return (_jsx("span", { "aria-hidden": true, className: cn("flex flex-col items-center justify-center bg-muted-light text-primary-dark", className), children: valid ? (_jsxs(_Fragment, { children: [_jsx("span", { className: cn("font-display font-semibold leading-none", compact ? "text-2xl" : "text-4xl"), children: d.getDate() }), _jsx("span", { className: cn("mt-1 font-bold uppercase text-slate-muted", compact ? "text-[9px] tracking-[0.08em]" : "text-[11px] tracking-[0.16em]"), children: d.toLocaleDateString("en-IN", compact ? { month: "short" } : { month: "short", year: "numeric" }) })] })) : (_jsx(FileIcon, { kind: "doc", className: cn("text-primary", compact ? "h-6 w-6" : "h-10 w-10") })) }));
+    const d = calendarDate(date);
+    return (_jsx("span", { "aria-hidden": true, className: cn("flex flex-col items-center justify-center bg-muted-light text-primary-dark", className), children: d ? (_jsxs(_Fragment, { children: [_jsx("span", { className: cn("font-display font-semibold leading-none", compact ? "text-2xl" : "text-4xl"), children: d.day }), _jsx("span", { className: cn("mt-1 font-bold uppercase text-slate-muted", compact ? "text-[9px] tracking-[0.08em]" : "text-[11px] tracking-[0.16em]"), children: compact ? d.month : `${d.month} ${d.year}` })] })) : (_jsx(FileIcon, { kind: "doc", className: cn("text-primary", compact ? "h-6 w-6" : "h-10 w-10") })) }));
 }
 /* ── Inline viewers ──────────────────────────────────────────────────────── */
 /**

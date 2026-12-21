@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Link } from "./adapters.js";
+import { Link, useCollegeUI } from "./adapters.js";
 import type { ContentItem } from "../index.js";
 import { Lightbox } from "./Lightbox.js";
 import { formatDate, isRecent } from "../index.js";
 import { cn } from "./cn.js";
 import { ContentText } from "./ContentText.js";
+import { exploreParams } from "./explore-href.js";
 import {
   actionStyles,
   DownloadLink,
@@ -69,13 +70,17 @@ export function ContentDetail({
   backHref,
   backLabel,
   freshDays,
+  dateLabel = "Published",
 }: {
   item: ContentItem;
   backHref: string;
   backLabel: string;
   /** Show a "New" badge when the record is at most this many days old. */
   freshDays?: number;
+  /** What the record's date means, e.g. "Date" for an event. */
+  dateLabel?: string;
 }) {
+  const { explorePath } = useCollegeUI();
   const attachments = itemAttachments(item);
   const images = attachments.filter((a) => a.kind === "image");
   const [lightbox, setLightbox] = useState<number | null>(null);
@@ -84,7 +89,7 @@ export function ContentDetail({
   const primary = attachments[0];
   const meta = item.meta?.filter((m) => !/^\d{4}-\d{2}-\d{2}T/.test(m)) ?? [];
   const intro = Boolean(date || fresh || meta.length || (attachments.length > 0 && item.description));
-  const external = item.href && !item.href.includes("/explore") && !attachments.some((a) => a.url === item.href) ? item.href : undefined;
+  const external = item.href && !exploreParams(item.href, explorePath) && !attachments.some((a) => a.url === item.href) ? item.href : undefined;
 
   const openPrimary =
     primary?.kind === "image" ? (
@@ -143,7 +148,7 @@ export function ContentDetail({
                   </svg>
                 </span>
                 <span>
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-muted">Published</span>
+                  <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-muted">{dateLabel}</span>
                   <time dateTime={item.date} className="block text-lg font-semibold text-slate">{date}</time>
                 </span>
               </p>

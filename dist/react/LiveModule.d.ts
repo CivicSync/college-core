@@ -19,6 +19,6 @@ type Props = {
  * Live section for one Gosavi tab. Waits for the tenant, then displays content
  * or a retryable error, including failures while resolving the college.
  */
-export declare function LiveModule({ module, params, eyebrow, title, description, tone, layout, paginate, hideWhenEmpty, bare, }: Props): import("react").JSX.Element | null;
+export declare function LiveModule(props: Props): import("react").JSX.Element;
 export {};
 //# sourceMappingURL=LiveModule.d.ts.map

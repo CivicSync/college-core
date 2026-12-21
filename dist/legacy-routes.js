@@ -31,7 +31,7 @@ export function resolveLegacyRoute(pathname, search = "", options = {}) {
         const file = old.get("pdfKey") || old.get("file") || segments.slice(1).join("/");
         return `${explorePath}?${new URLSearchParams({ module: "viewer", file })}`;
     }
-    let moduleName = path ? modules[path] : undefined;
+    let moduleName = path && Object.hasOwn(modules, path) ? modules[path] : undefined;
     const params = new URLSearchParams(old);
     const put = (key, value) => { if (value)
         params.set(key, value); };

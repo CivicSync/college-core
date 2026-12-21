@@ -11,10 +11,18 @@ export declare function presentableItems(items: ContentItem[]): ContentItem[];
 export declare function findContentItem(items: readonly ContentItem[], id: string): ContentItem | undefined;
 /** Only explicit unpublished/empty API responses qualify; transport failures remain retryable. */
 export declare function isUnpublishedPage(error: unknown, module: string): boolean;
+/** `1 November 2026` in Indian time; text that is not a date is returned unchanged. */
 export declare function formatDate(value?: string): string | undefined;
+/** Day, three-letter month and year for calendar tiles, or undefined when the value is not a date. */
+export declare function calendarDate(value?: string): {
+    day: string;
+    month: string;
+    year: string;
+} | undefined;
 /** User-facing message; never claims success for a failed request. */
 export declare function errorMessage(error: unknown): string;
 export type FileKind = 'image' | 'pdf' | 'doc' | 'sheet' | 'slides' | 'archive' | 'video' | 'audio' | 'file';
+/** Lower-case extension of a URL path or file name ('' when there is none). */
 export declare function fileExtension(value?: string): string;
 /** File type from the URL extension, falling back to the label (CDN keys can be opaque). */
 export declare function fileKind(url: string, label?: string): FileKind;

@@ -1,1 +1,1 @@
-{"version":3,"file":"DocumentViewer.d.ts","sourceRoot":"","sources":["../../src/react/DocumentViewer.tsx"],"names":[],"mappings":"AAOA;;;;GAIG;AACH,wBAAgB,cAAc,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE,MAAM,CAAA;CAAE,+BAkBxD"}
+{"version":3,"file":"DocumentViewer.d.ts","sourceRoot":"","sources":["../../src/react/DocumentViewer.tsx"],"names":[],"mappings":"AAOA;;;;;;GAMG;AACH,wBAAgB,cAAc,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE,MAAM,CAAA;CAAE,+BA8BxD"}

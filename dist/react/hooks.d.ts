@@ -9,14 +9,17 @@ export type QueryResult<T> = {
     status: QueryStatus;
     refetch: () => void;
 };
+export type QueryOptions = {
+    skip?: boolean;
+    /** Keep showing the last result while a changed `key` loads (filters, "show more"). `status` is still "loading". */
+    keepPrevious?: boolean;
+};
 /**
  * Generic read hook — the `useX({ id, skip }) → { data, refetch }` shape of HPTRYK's
  * hooks/about-api.js, backed by @college/core instead of RTK Query.
  * Waits for the tenant; `key` must change whenever the request inputs change.
  */
-export declare function useCollegeQuery<T>(key: string, read: (client: CollegeClient, tenant: TenantContext) => Promise<T>, options?: {
-    skip?: boolean;
-}): QueryResult<T> & {
+export declare function useCollegeQuery<T>(key: string, read: (client: CollegeClient, tenant: TenantContext) => Promise<T>, options?: QueryOptions): QueryResult<T> & {
     tenantStatus: ReturnType<typeof useCollege>["status"];
 };
 /** Explicit user-action mutation. Never retried; rejection stays an error. */
@@ -28,10 +31,10 @@ export declare function useCollegeMutation<A, T>(send: (client: CollegeClient, t
     data?: T;
     error?: unknown;
 };
+/** The value once it has stopped changing for `ms`, so typing does not send a request per letter. */
+export declare function useDebouncedValue<T>(value: T, ms?: number): T;
 /** Any `loadCollegePage` module (notices, departments, faculty, library, gallery, …). */
-export declare function useWebsitePage(module: string, params?: WebsitePageParams, options?: {
-    skip?: boolean;
-}): QueryResult<WebsitePage> & {
+export declare function useWebsitePage(module: string, params?: WebsitePageParams, options?: QueryOptions): QueryResult<WebsitePage> & {
     tenantStatus: ReturnType<typeof useCollege>["status"];
 };
 /** Principal / leadership messages (site.principalMessages). */

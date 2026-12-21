@@ -15,7 +15,7 @@ export function Breadcrumbs({
           </Link>
         </li>
         {items.map((item, i) => (
-          <li key={item.label} className="flex min-w-0 max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
+          <li key={`${i}-${item.label}`} className="flex min-w-0 max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
             <span aria-hidden className="text-accent-strong">/</span>
             {item.href && i < items.length - 1 ? (
               <Link href={item.href} className="underline-offset-4 hover:text-primary hover:underline">
@@ -80,7 +80,7 @@ export function PageHero({
                 </Link>
               </li>
               {breadcrumbs.map((item, i) => (
-                <li key={item.label} className="flex min-w-0 max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
+                <li key={`${i}-${item.label}`} className="flex min-w-0 max-w-full items-start gap-1.5 [overflow-wrap:anywhere]">
                   <span aria-hidden className="text-accent-light/80">/</span>
                   {item.href && i < breadcrumbs.length - 1 ? (
                     <Link href={item.href} className="underline-offset-4 hover:text-on-primary hover:underline">

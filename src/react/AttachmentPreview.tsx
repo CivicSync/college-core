@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "./adapters.js";
+import { Link, useCollegeUI } from "./adapters.js";
 import type { ContentItem } from "../index.js";
 import { useWebsitePage } from "./hooks.js";
-import { fileBadge, fileDisplayName, fileExtension, fileKind, formatDate, type FileKind } from "../index.js";
+import { calendarDate, fileBadge, fileDisplayName, fileExtension, fileKind, formatDate, type FileKind } from "../index.js";
 import { cn } from "./cn.js";
+import { exploreParams } from "./explore-href.js";
 
 /* ── Model ───────────────────────────────────────────────────────────────── */
 
@@ -44,17 +45,11 @@ const kindLabels: Record<FileKind, string> = {
 export const kindLabel = (kind: FileKind) => kindLabels[kind];
 
 /** `/explore?module=announcement&id=…` → the record behind a list row. */
-function exploreTarget(href?: string): { module: string; id: string } | undefined {
-  if (!href) return undefined;
-  try {
-    const url = new URL(href, "https://college.invalid");
-    if (url.origin !== "https://college.invalid" || !url.pathname.replace(/\/$/, "").endsWith("/explore")) return undefined;
-    const name = url.searchParams.get("module");
-    const id = url.searchParams.get("id");
-    return name && id ? { module: name, id } : undefined;
-  } catch {
-    return undefined;
-  }
+function exploreTarget(href: string | undefined, explorePath: string): { module: string; id: string } | undefined {
+  const params = exploreParams(href, explorePath);
+  const name = params?.get("module");
+  const id = params?.get("id");
+  return name && id ? { module: name, id } : undefined;
 }
 
 /**
@@ -62,7 +57,8 @@ function exploreTarget(href?: string): { module: string; id: string } | undefine
  * record is read once and its files/image are merged in. Shares the detail page's query key.
  */
 export function useItemWithAttachments(item: ContentItem, enabled: boolean) {
-  const target = enabled && !item.files?.length && !item.image ? exploreTarget(item.href) : undefined;
+  const { explorePath } = useCollegeUI();
+  const target = enabled && !item.files?.length && !item.image ? exploreTarget(item.href, explorePath) : undefined;
   const query = useWebsitePage(target?.module ?? "", target ? { id: target.id } : {}, { skip: !target });
   const detail = query.data?.items.find((d) => d.id === item.id) ?? (query.data?.items.length === 1 ? query.data.items[0] : undefined);
   const merged: ContentItem = detail ? { ...item, image: item.image ?? detail.image, files: item.files ?? detail.files } : item;
@@ -272,15 +268,14 @@ export function AttachmentThumb({ attachments, className, compact, onFail }: { a
 
 /** Calendar-style tile for records without any media, keeping list rows aligned. */
 export function DateTile({ date, className, compact }: { date?: string; className?: string; compact?: boolean }) {
-  const d = date ? new Date(date) : undefined;
-  const valid = d && !Number.isNaN(d.getTime());
+  const d = calendarDate(date);
   return (
     <span aria-hidden className={cn("flex flex-col items-center justify-center bg-muted-light text-primary-dark", className)}>
-      {valid ? (
+      {d ? (
         <>
-          <span className={cn("font-display font-semibold leading-none", compact ? "text-2xl" : "text-4xl")}>{d.getDate()}</span>
+          <span className={cn("font-display font-semibold leading-none", compact ? "text-2xl" : "text-4xl")}>{d.day}</span>
           <span className={cn("mt-1 font-bold uppercase text-slate-muted", compact ? "text-[9px] tracking-[0.08em]" : "text-[11px] tracking-[0.16em]")}>
-            {d.toLocaleDateString("en-IN", compact ? { month: "short" } : { month: "short", year: "numeric" })}
+            {compact ? d.month : `${d.month} ${d.year}`}
           </span>
         </>
       ) : (

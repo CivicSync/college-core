@@ -150,3 +150,29 @@ test('flash notices are active unless is_active is false', () => {
   assert.deepEqual(activeFlashNotices(undefined), []);
   assert.deepEqual(activeFlashNotices({}), []);
 });
+
+test('text previews decode the punctuation CMS editors produce', () => {
+  assert.equal(plainText('<p>Principal&rsquo;s &ldquo;desk&rdquo; &bull; 5&deg; &frac12;</p>'), 'Principal’s “desk” • 5° ½');
+  assert.equal(plainText('It&#146;s Word&#150;pasted'), 'It’s Word–pasted');
+  assert.equal(plainText('&unknown; &constructor;'), '&unknown; &constructor;');
+  assert.equal(plainText('&amp;lt;b&amp;gt;'), '&lt;b&gt;');
+});
+
+test('text previews keep comparisons and remove only real tags', () => {
+  assert.equal(plainText('Attendance < 75% is debarred, marks > 40 pass'), 'Attendance < 75% is debarred, marks > 40 pass');
+  assert.equal(plainText('<!DOCTYPE html><H1 class="a">Notice</H1><o:p>text</o:p><?xml version="1.0"?>'), 'Notice text');
+});
+
+test('links typed without a scheme open the external website', () => {
+  assert.equal(safeUrl('www.unipune.ac.in/results'), 'https://www.unipune.ac.in/results');
+  assert.equal(safeUrl('www.example.edu:8080/a b'), 'https://www.example.edu:8080/a%20b');
+  assert.equal(safeUrl('www/page'), 'www/page');
+  assert.equal(safeUrl('www.user:secret@evil.example'), undefined);
+});
+
+test('storage keys with a literal percent sign stay downloadable and cannot escape the base', () => {
+  const base = 'https://cdn.example.edu/assets';
+  assert.equal(assetUrl('notices/100% result.pdf', base), 'https://cdn.example.edu/assets/notices/100%25%20result.pdf');
+  assert.equal(assetUrl('June%20report.pdf', base), 'https://cdn.example.edu/assets/June%20report.pdf');
+  assert.ok(assetUrl('%2e%2e%zz/secret', base).startsWith(`${base}/`));
+});

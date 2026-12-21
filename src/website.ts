@@ -4,7 +4,7 @@ import { filterStaff, filterStaffByName, groupDepartments, staffFullName, type S
 import { assetUrl, enabledModules, normalizePagination, paginate, plainText, safeUrl } from './helpers.js';
 import type { JsonRecord, Query } from './models.js';
 import { resolveTenant, type TenantContext } from './tenant.js';
-import { DEFAULT_ASSET_BASE_URL } from './config.js';
+import { DEFAULT_APPLICATION_BASE_URL, DEFAULT_ASSET_BASE_URL } from './config.js';
 
 /** A framework-neutral presentation model. API field aliases stay inside this package. */
 export interface ContentItem {
@@ -310,7 +310,7 @@ async function applicationItems(client: CollegeClient, tenant: TenantContext, on
         ...contentOptions(client), admissionAdminId,
       }).map((item) => ({
         ...item,
-        href: item.href ?? `https://qvipleweb.web.app/application-form/${encodeURIComponent(item.id)}`,
+        href: item.href ?? `${DEFAULT_APPLICATION_BASE_URL}/application-form/${encodeURIComponent(item.id)}`,
         meta: [...(item.meta ?? []), plainText(groupRecord.group_name)].filter(Boolean),
       }));
     });
@@ -531,7 +531,7 @@ export async function loadWebsitePage(
     case 'application': {
       const applicationId = required(id, 'Admission application');
       const application = (await client.admissions.application(applicationId)).oneApply;
-      const items = normalize(application).map((item) => ({ ...item, href: item.href ?? `https://qvipleweb.web.app/application-form/${applicationId}` }));
+      const items = normalize(application).map((item) => ({ ...item, href: item.href ?? `${DEFAULT_APPLICATION_BASE_URL}/application-form/${applicationId}` }));
       return { title: items[0]?.title ?? 'Admission application', items };
     }
     case 'scholarships': {

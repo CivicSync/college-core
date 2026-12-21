@@ -45,6 +45,9 @@ const cardGrids = new Set(["departments", "applications", "documents", "fees", "
 /** Long notice titles stay readable in the hero heading; the breadcrumb only needs a hint. */
 const crumb = (title: string) => (title.length > 60 ? `${title.slice(0, 57).trimEnd()}…` : title);
 
+/** These records are dated by when they take place, not by when they were published. */
+const datedModules = new Set(["event", "activity"]);
+
 /** Notices are announcements: "New" for a week, and list rows read their attachments. */
 const NOTICE_FRESH_DAYS = 7;
 
@@ -91,7 +94,7 @@ function RecordView() {
   let body: React.ReactNode;
   if (viewer) body = <DocumentViewer file={String(params.file ?? "")} />;
   else if (registration) body = tenant?.alumniId ? <AlumniRegistration /> : <LiveEmpty>Alumni registration is not available for this college.</LiveEmpty>;
-  else if (directory) body = <FacultyDirectory initialCategory={String(params.category ?? "teaching")} />;
+  else if (directory) body = <FacultyDirectory key={String(params.category ?? "")} initialCategory={String(params.category ?? "teaching")} />;
   else if (empty) body = <LiveEmpty actions>{academic ? "The college has not published resources for this section." : moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined}</LiveEmpty>;
   else if (query.status === "error") body = <LiveError error={query.error} onRetry={query.refetch} />;
   else if (query.status !== "success" || !query.data) body = <LiveLoading />;
@@ -103,6 +106,7 @@ function RecordView() {
         backHref={parent ? `${explorePath}?module=${parent.module}` : "/"}
         backLabel={parent ? `Back to all ${parent.label.toLowerCase()}` : "Back to home"}
         freshDays={moduleName === "announcement" ? NOTICE_FRESH_DAYS : undefined}
+        dateLabel={datedModules.has(moduleName) ? "Date" : undefined}
       />
     );
   } else {

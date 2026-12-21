@@ -45,15 +45,19 @@ export function findContentItem(items, id) {
     return undefined;
 }
 /* ── Errors ────────────────────────────────────────────────────────────── */
+/** Pages whose office has not filled in its site info yet, by the name the backend uses in its answer. */
+const siteInfoNames = { admission: 'Admission', admissions: 'Admission', library: 'Library', department: 'Department' };
 /** Only explicit unpublished/empty API responses qualify; transport failures remain retryable. */
 export function isUnpublishedPage(error, module) {
     if (!(error instanceof CollegeApiError) || !['api', 'response'].includes(error.kind))
         return false;
     const response = error.details.response;
     const message = getApiResponseMessage(response) ?? '';
-    if (['admission', 'admissions'].includes(module)) {
-        return response?.access === true && /^Admission site info is not updated\b/i.test(message);
-    }
+    const siteInfo = Object.hasOwn(siteInfoNames, module) ? siteInfoNames[module] : undefined;
+    if (siteInfo && response?.access === true && new RegExp(`^${siteInfo} site info is not updated\\b`, 'i').test(message))
+        return true;
+    if (siteInfo === 'Admission')
+        return false;
     if (module === 'scholarships') {
         return /^No\s+scholar\s*ship\s*[.!]?$/i.test(message)
             && Array.isArray(response?.all_scholar) && response.all_scholar.length === 0;
@@ -64,14 +68,26 @@ export function isUnpublishedPage(error, module) {
         return false;
     return /^No\s+[\p{L} ]{1,40}\s+(?:available|found)\s*[.!]?$/iu.test(message);
 }
+/** The colleges' calendar. A build server or visitor in another zone must not shift a date by a day. */
+const timeZone = 'Asia/Kolkata';
+/** `1 November 2026` in Indian time; text that is not a date is returned unchanged. */
 export function formatDate(value) {
     if (!value)
         return undefined;
     const date = new Date(value);
     if (Number.isNaN(date.getTime()))
         return value;
-    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone });
 }
+/** Day, three-letter month and year for calendar tiles, or undefined when the value is not a date. */
+export function calendarDate(value) {
+    if (!value || Number.isNaN(new Date(value).getTime()))
+        return undefined;
+    const [day, month, year] = formatDate(value).split(' ');
+    return { day: day, month: month.slice(0, 3), year: year };
+}
+/** Backend notes to developers; they tell a website visitor nothing. */
+const developerMessage = /^(?:Their is a bug need to|You fetch api with proper)\b/i;
 /** User-facing message; never claims success for a failed request. */
 export function errorMessage(error) {
     if (error instanceof CollegeApiError) {
@@ -81,7 +97,7 @@ export function errorMessage(error) {
             return 'Could not reach the college server. Check your connection and try again.';
         const message = getApiResponseMessage(error.details.response);
         if (message)
-            return message;
+            return developerMessage.test(message) ? 'This information is not available at the moment. Please contact the college office.' : message;
         if (error.kind === 'aborted')
             return 'The request was cancelled. Please try again.';
         if (error.kind === 'json' || error.kind === 'response')
@@ -117,7 +133,6 @@ const kindByExtension = {
     mp4: 'video', webm: 'video', mov: 'video', avi: 'video', mkv: 'video',
     mp3: 'audio', wav: 'audio', ogg: 'audio', m4a: 'audio',
 };
-/** Lower-case extension of a URL path or file name ('' when there is none). */
 function safeDecode(value) {
     try {
         return decodeURIComponent(value);
@@ -126,6 +141,7 @@ function safeDecode(value) {
         return value;
     }
 }
+/** Lower-case extension of a URL path or file name ('' when there is none). */
 export function fileExtension(value) {
     if (!value)
         return '';

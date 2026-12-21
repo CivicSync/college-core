@@ -8,6 +8,7 @@ import { ContentList } from "./ContentList.js";
 import { LiveEmpty, LiveError, LiveLoading } from "./LiveState.js";
 
 type By = "book_title" | "author" | "subject";
+const PAGE = 12;
 
 /** Library OPAC search (library.opac via loadWebsitePage("library", { search })). */
 export function LibrarySearch() {
@@ -15,10 +16,12 @@ export function LibrarySearch() {
   const [draft, setDraft] = useState("");
   const [by, setBy] = useState<By>("book_title");
   const [submitted, setSubmitted] = useState<{ search: string; by: By } | null>(null);
+  const [limit, setLimit] = useState(PAGE);
   const query = useWebsitePage(
     "library",
-    submitted ? { view: "opac", search: submitted.search, is_search_by: submitted.by, page: 1, limit: 12 } : {},
-    { skip: !submitted },
+    submitted ? { view: "opac", search: submitted.search, is_search_by: submitted.by, page: 1, limit } : {},
+    // Only "Show more" keeps the list: results of an earlier search must not appear under a new one.
+    { skip: !submitted, keepPrevious: limit > PAGE },
   );
 
   if (!tenant?.libraryId) return null;
@@ -35,7 +38,9 @@ export function LibrarySearch() {
         className="flex min-w-0 flex-wrap gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (draft.trim()) setSubmitted({ search: draft.trim(), by });
+          if (!draft.trim()) return;
+          setLimit(PAGE);
+          setSubmitted({ search: draft.trim(), by });
         }}
       >
         <label className="sr-only" htmlFor="opac-by">Search by</label>
@@ -65,10 +70,22 @@ export function LibrarySearch() {
       <div className="mt-6" aria-live="polite">
         {!submitted ? null : query.status === "error" ? (
           <LiveError error={query.error} onRetry={query.refetch} />
-        ) : query.status !== "success" ? (
+        ) : !query.data ? (
           <LiveLoading />
-        ) : query.data?.items.length ? (
-          <ContentList items={query.data.items} />
+        ) : query.data.items.length ? (
+          <>
+            <ContentList items={query.data.items} />
+            {query.data.hasMore && (
+              <button
+                type="button"
+                disabled={query.status === "loading"}
+                onClick={() => setLimit((l) => l + PAGE)}
+                className="mt-6 min-h-11 rounded-md border border-primary px-5 text-sm font-semibold text-primary-dark hover:bg-muted-light disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {query.status === "loading" ? "Loading…" : "Show more books"}
+              </button>
+            )}
+          </>
         ) : (
           <LiveEmpty>No books matched “{submitted.search}”.</LiveEmpty>
         )}

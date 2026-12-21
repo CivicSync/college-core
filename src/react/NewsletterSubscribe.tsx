@@ -30,9 +30,9 @@ export function NewsletterSubscribe() {
           }}
         >
           <label className="sr-only" htmlFor="nl-name">Name</label>
-          <input id="nl-name" name="name" required placeholder="Your name" className="input-glow min-h-11 min-w-0 flex-[1_1_14rem] rounded-lg border border-input-border bg-white px-3 text-base sm:text-sm" />
+          <input id="nl-name" name="name" required autoComplete="name" placeholder="Your name" className="input-glow min-h-11 min-w-0 flex-[1_1_14rem] rounded-lg border border-input-border bg-white px-3 text-base sm:text-sm" />
           <label className="sr-only" htmlFor="nl-email">Email</label>
-          <input id="nl-email" name="email" type="email" required placeholder="you@example.com" className="input-glow min-h-11 min-w-0 flex-[1_1_14rem] rounded-lg border border-input-border bg-white px-3 text-base sm:text-sm" />
+          <input id="nl-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="input-glow min-h-11 min-w-0 flex-[1_1_14rem] rounded-lg border border-input-border bg-white px-3 text-base sm:text-sm" />
           <button type="submit" disabled={mutation.status === "loading"} className="btn-sheen min-h-11 w-full shrink-0 disabled:cursor-not-allowed disabled:opacity-60 rounded-md bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-hover sm:w-auto">
             {mutation.status === "loading" ? "Subscribing…" : "Subscribe"}
           </button>

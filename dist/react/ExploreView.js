@@ -40,6 +40,8 @@ const sectionTitles = {
 const cardGrids = new Set(["departments", "applications", "documents", "fees", "mous", "mou-batches"]);
 /** Long notice titles stay readable in the hero heading; the breadcrumb only needs a hint. */
 const crumb = (title) => (title.length > 60 ? `${title.slice(0, 57).trimEnd()}…` : title);
+/** These records are dated by when they take place, not by when they were published. */
+const datedModules = new Set(["event", "activity"]);
 /** Notices are announcements: "New" for a week, and list rows read their attachments. */
 const NOTICE_FRESH_DAYS = 7;
 /**
@@ -90,7 +92,7 @@ function RecordView() {
     else if (registration)
         body = tenant?.alumniId ? _jsx(AlumniRegistration, {}) : _jsx(LiveEmpty, { children: "Alumni registration is not available for this college." });
     else if (directory)
-        body = _jsx(FacultyDirectory, { initialCategory: String(params.category ?? "teaching") });
+        body = _jsx(FacultyDirectory, { initialCategory: String(params.category ?? "teaching") }, String(params.category ?? ""));
     else if (empty)
         body = _jsx(LiveEmpty, { actions: true, children: academic ? "The college has not published resources for this section." : moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined });
     else if (query.status === "error")
@@ -99,7 +101,7 @@ function RecordView() {
         body = _jsx(LiveLoading, {});
     else if (!academic && (params.id || params.programme) && query.data.items.length === 1 && !query.data.items[0].children?.length) {
         // One record (a notice, event, …): show its document itself, not a list card.
-        body = (_jsx(ContentDetail, { item: query.data.items[0], backHref: parent ? `${explorePath}?module=${parent.module}` : "/", backLabel: parent ? `Back to all ${parent.label.toLowerCase()}` : "Back to home", freshDays: moduleName === "announcement" ? NOTICE_FRESH_DAYS : undefined }));
+        body = (_jsx(ContentDetail, { item: query.data.items[0], backHref: parent ? `${explorePath}?module=${parent.module}` : "/", backLabel: parent ? `Back to all ${parent.label.toLowerCase()}` : "Back to home", freshDays: moduleName === "announcement" ? NOTICE_FRESH_DAYS : undefined, dateLabel: datedModules.has(moduleName) ? "Date" : undefined }));
     }
     else {
         const notices = moduleName === "notices";

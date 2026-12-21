@@ -11,7 +11,7 @@ import { useCollege } from "./CollegeProvider.js";
  * Waits for the tenant; `key` must change whenever the request inputs change.
  */
 export function useCollegeQuery(key, read, options = {}) {
-    const { client, tenant, status: tenantStatus, error: tenantError, refetch: refetchTenant } = useCollege();
+    const { client, tenant, status: tenantStatus, error: tenantError, refetch: refetchTenant, clearCache } = useCollege();
     const [nonce, setNonce] = useState(0);
     const [result, setResult] = useState({
         request: "",
@@ -20,7 +20,8 @@ export function useCollegeQuery(key, read, options = {}) {
     });
     const runRead = useEffectEvent((t) => read(client, t));
     const enabled = Boolean(tenant) && !options.skip;
-    const scopedKey = `${tenant?.instituteId ?? "unresolved"}:${key}`;
+    const scope = `${tenant?.instituteId ?? "unresolved"}:`;
+    const scopedKey = `${scope}${key}`;
     const request = `${scopedKey}#${nonce}`;
     useEffect(() => {
         if (!enabled || !tenant)
@@ -34,15 +35,19 @@ export function useCollegeQuery(key, read, options = {}) {
     const refetch = useCallback(() => {
         if (tenantStatus === "unavailable")
             refetchTenant();
-        else
+        else {
+            clearCache();
             setNonce((n) => n + 1);
-    }, [tenantStatus, refetchTenant]);
+        }
+    }, [tenantStatus, refetchTenant, clearCache]);
     const settled = result.request === request;
     // Loading is derived: the latest request has not settled yet. Data of the same key stays visible while refetching.
     const tenantFailed = tenantStatus === "unavailable" && !options.skip;
     const status = tenantFailed ? "error" : !enabled ? "idle" : !settled ? "loading" : result.ok ? "success" : "error";
+    // Another college's content is never shown, even briefly.
+    const showResult = result.key === scopedKey || (options.keepPrevious && enabled && !settled && result.key.startsWith(scope));
     return {
-        data: result.key === scopedKey ? result.data : undefined,
+        data: showResult ? result.data : undefined,
         error: tenantFailed ? tenantError : settled ? result.error : undefined,
         status,
         refetch,
@@ -77,6 +82,15 @@ export function useCollegeMutation(send) {
     }, [client, tenant, tenantError, send]);
     const reset = useCallback(() => setState({ status: "idle" }), []);
     return { ...state, mutate, reset, ready: Boolean(tenant) };
+}
+/** The value once it has stopped changing for `ms`, so typing does not send a request per letter. */
+export function useDebouncedValue(value, ms = 250) {
+    const [settled, setSettled] = useState(value);
+    useEffect(() => {
+        const timer = setTimeout(() => setSettled(value), ms);
+        return () => clearTimeout(timer);
+    }, [value, ms]);
+    return settled;
 }
 /** Any `loadCollegePage` module (notices, departments, faculty, library, gallery, …). */
 export function useWebsitePage(module, params = {}, options = {}) {

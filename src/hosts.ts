@@ -47,10 +47,11 @@ export interface FaviconScriptOptions {
  * one HTML file to every domain, so the choice is made by hostname with `resolveCollegeHost` rules.
  */
 export function faviconScript(options: FaviconScriptOptions): string {
+  // `<` is escaped so no configured value can close the inline <script>.
   const data = JSON.stringify({
     hosts: options.hosts, aliases: options.aliases ?? {}, override: (options.override ?? '').trim().toLowerCase(),
     files: options.files ?? DEFAULT_FAVICON_FILES, base: options.basePath ?? '/favicons',
-  });
+  }).replace(/</g, '\\u003c');
   return `(function(d){var h=location.hostname.trim().toLowerCase().replace(/\\.$/,"");` +
     `h=/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$|\\.web\\.app$|\\.firebaseapp\\.com$/.test(h)?d.override:(d.aliases[h]||h);` +
     `if(d.hosts.indexOf(h)<0)return;d.files.forEach(function(f){var l=document.createElement("link");` +

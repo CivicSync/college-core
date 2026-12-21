@@ -3,7 +3,7 @@ import { DEFAULT_ASSET_BASE_URL } from './config.js';
 import type { CollegeClient } from './client.js';
 import { CollegeApiError } from './errors.js';
 import { staffFullName } from './domain.js';
-import { activeFlashNotices, assetUrl } from './helpers.js';
+import { activeFlashNotices, assetUrl, normalizePagination, safeUrl } from './helpers.js';
 import type { JsonRecord } from './models.js';
 import { cleanText as clean, findContentItem as find, presentableItems } from './presentation.js';
 import type { TenantContext } from './tenant.js';
@@ -48,8 +48,19 @@ export const INSTITUTE_ACTIVITY_TYPES: Record<string, string> = {
 export async function loadCollegePage(
   client: CollegeClient, tenant: TenantContext, module: string, params: WebsitePageParams = {}, options: CollegePageOptions = {},
 ): Promise<WebsitePage> {
-  const page = await loadCollegePageContent(client, tenant, module, params, options.explorePath ?? "/explore");
-  return { ...page, items: presentableItems(page.items) };
+  const explorePath = options.explorePath ?? "/explore";
+  const page = await loadCollegePageContent(client, tenant, module, params, explorePath);
+  const items = presentableItems(page.items);
+  return { ...page, items: explorePath === "/explore" ? items : withExplorePath(items, explorePath) };
+}
+
+/** `loadWebsitePage` links to its own default route; move those links to the configured one. */
+function withExplorePath(items: ContentItem[], explorePath: string): ContentItem[] {
+  return items.map(item => ({
+    ...item,
+    ...(item.href?.startsWith("/explore/?") ? { href: `${explorePath}${item.href.slice("/explore/".length)}` } : {}),
+    ...(item.children ? { children: withExplorePath(item.children, explorePath) } : {}),
+  }));
 }
 
 async function loadCollegePageContent(
@@ -152,7 +163,7 @@ async function loadCollegePageContent(
     const { all_feedback_poll } = await client.alumni.feedback(tenant.alumniId, params);
     return { title: "Alumni feedback", items: rows(all_feedback_poll).map((q, index) => ({
       id: String(q._id ?? index), title: clean(q.poll_question), description: "",
-      children: rows(q.poll_answer).map((answer, i) => ({ id: String(answer._id ?? i), title: clean(answer.content), description: `${Number(answer.percent_vote ?? 0).toFixed(0)}%` })),
+      children: rows(q.poll_answer).map((answer, i) => ({ id: String(answer._id ?? i), title: clean(answer.content), description: `${(Number(answer.percent_vote) || 0).toFixed(0)}%` })),
     })) };
   }
   if (module === "mous" && !params.id) {
@@ -173,11 +184,12 @@ async function loadCollegePageContent(
   }
   if (module === "research-papers" && typeof params.id === "string") {
     const { all } = await client.committees.sections(params.id, { ...params, flow: "PAPER", limit: 100 });
-    const items = normalize(all).map((item, index) => {
-      const paper = rows(all)[index] ?? {};
-      return { ...item, meta: [...(item.meta ?? []), clean(record(paper.department).dName),
-        staffFullName(record(paper.staff)), clean(paper.collaboration), clean(paper.funding_agency)].filter(Boolean) };
-    });
+    // Normalized one by one: empty rows are dropped, so indexes would pair a paper with another's department.
+    const items = rows(all).flatMap((paper, index) => normalize(paper).map(item => ({
+      ...item, id: typeof paper._id === "string" ? item.id : `${item.id}-${index}`,
+      meta: [...(item.meta ?? []), clean(record(paper.department).dName),
+        staffFullName(record(paper.staff)), clean(paper.collaboration), clean(paper.funding_agency)].filter(Boolean),
+    })));
     return { title: "Research papers", items };
   }
   if (module === "rnd" && (!params.view || params.view === "papers" || params.view === "meetings")) {
@@ -188,7 +200,8 @@ async function loadCollegePageContent(
     const authorityId = String(authority._id);
     const { custom } = await client.committees.custom(authorityId);
     const papers = rows(custom.rnd_paper).map((paper, index) => ({ id: String(paper._id ?? index),
-      title: clean(paper.head_name) || "Research papers", description: "", href: href("research-papers", { id: String(paper._id) }),
+      title: clean(paper.head_name) || "Research papers", description: "",
+      ...(paper._id ? { href: href("research-papers", { id: String(paper._id) }) } : {}),
     }));
     if (params.view === "papers") return { title: "Research papers", items: papers };
     if (params.view === "meetings") return { title: "Research meetings", items: normalize(custom.meetings) };
@@ -214,7 +227,8 @@ async function loadCollegePageContent(
     const notices = activeFlashNotices(rows(record(institute).site_flash_notice));
     return { title: "Announcement", items: notices.flatMap((notice, index) => {
       const image = asset(notice.notice_image);
-      return image ? [{ id: String(notice._id ?? `flash-${index}`), title: clean(notice.notice_title ?? notice.title) || "Announcement", description: clean(notice.notice_description ?? notice.description), image, ...((notice.notice_button_link ?? notice.notice_link) ? { href: String(notice.notice_button_link ?? notice.notice_link) } : {}) }] : [];
+      const link = safeUrl(notice.notice_button_link ?? notice.notice_link);
+      return image ? [{ id: String(notice._id ?? `flash-${index}`), title: clean(notice.notice_title ?? notice.title) || "Announcement", description: clean(notice.notice_description ?? notice.description), image, ...(link ? { href: link } : {}) }] : [];
     }) };
   }
   if (module === "home-about" || module === "principal-messages") {
@@ -225,16 +239,17 @@ async function loadCollegePageContent(
     return { title: module === "home-about" ? "About the college" : "Principal’s message", items: normalize(value) };
   }
   if (module === "news") {
-    const { page = 1, limit = 10, p_type } = params;
-    const response = await client.events.posts(tenant.instituteId, { page: Number(page), limit: Number(limit), ...(p_type ? { p_type: String(p_type) } : {}) });
-    return { title: "News", items: normalize(response.post), total: response.postCount, hasMore: Number(page) < response.totalPage };
+    const { p_type } = params;
+    const { page, limit } = normalizePagination(params.page, params.limit);
+    const response = await client.events.posts(tenant.instituteId, { page, limit, ...(p_type ? { p_type: String(p_type) } : {}) });
+    return { title: "News", items: normalize(response.post), total: response.postCount, hasMore: page < response.totalPage };
   }
   if (module === "side-events") {
     const managerId = typeof params.id === "string" ? params.id : tenant.eventManagerId;
     if (!managerId) return { title: "Events", items: [] };
     let all_side: unknown[];
     try {
-      ({ all_side } = await client.events.side(managerId, { page: Number(params.page ?? 1), limit: Number(params.limit ?? 10) }));
+      ({ all_side } = await client.events.side(managerId, { ...normalizePagination(params.page, params.limit) }));
     } catch (error) {
       // "No Main Event" arrives as access:false with an empty list: an empty result, not a failure.
       const response = error instanceof CollegeApiError ? record(error.details.response) : {};

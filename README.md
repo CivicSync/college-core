@@ -16,14 +16,14 @@ A college site installs this package from Git, supplies its own pages and brand 
 Add the package to a site from this Git repository, pinned to a release tag:
 
 ```sh
-npm install "github:tusharbhambere/college-core#v1.1.1"
+npm install "github:tusharbhambere/college-core#v1.4.0"
 ```
 
 `package.json` then contains:
 
 ```json
 "dependencies": {
-  "@college/core": "github:tusharbhambere/college-core#v1.1.1"
+  "@college/core": "github:tusharbhambere/college-core#v1.4.0"
 }
 ```
 
@@ -34,7 +34,7 @@ Then follow the [integration guide](INTEGRATION.md) (provider, router adapters, 
 ## Update an existing site
 
 ```sh
-npm install "github:tusharbhambere/college-core#v1.2.0"   # pin to the new release
+npm install "github:tusharbhambere/college-core#v1.4.0"   # pin to the new release
 npm run lint && npm run build                             # verify, then deploy
 ```
 
@@ -114,23 +114,17 @@ The full contract (paths, query names, bodies, response keys) is in [PUBLIC_API.
 
 Methods return the original response envelopes with typed data keys, including additional tenant-defined fields. Methods reject with `CollegeApiError`; `kind` distinguishes `input`, `http`, `network`, `timeout`, `aborted`, `json`, `api`, `response`, and `tenant`. The package validates ObjectIds before requests, preserves real `announcemnt` and `alumini` spellings, checks required response data instead of relying on `access`, and accepts the deployed dashboard's omitted `access` field. Requests time out while fetching headers **and** reading the body. No requests are automatically retried, including writes and generated CVs.
 
+`createDedupedFetch` shares simultaneous identical GETs, and `createCachedFetch` reuses successful GETs for a short time (60 seconds by default). `CollegeProvider` applies both to the client it creates. For your own client, compose them:
+
+```ts
+const cached = createCachedFetch(createDedupedFetch(), { ttlMs: 60_000 });
+const api = createCollegeClient({ baseUrl, fetch: cached });
+cached.clear(); // the next reads reach the server
+```
+
+Failures, `access: false` answers and message-only answers are never cached, and any mutation clears the cache.
+
 Failed responses preserve a non-empty backend `message` in `error.message`, including HTTP errors and message-only responses with `access: true` but missing required data. `details.response` retains the original payload, `details.status` retains the HTTP error status, and `details.reason` retains contract diagnostics. Valid responses with an informational message remain successful. Frontends should show readable fallbacks for network, timeout, invalid JSON, or responses without a backend message, rather than displaying contract field names.
-
-## Endpoint namespaces
-
-| Namespace | Methods |
-| --- | --- |
-| `institutes` | `byHost`, `dashboard`, `announcements`, `announcement`, `departments`, `staff`, `staffDetail`, `batches`, `mergedDepartments` |
-| `landing` | `profile`, `faculty`, `pinnedDepartments`, `pinnedDepartment`, `examinations` |
-| `admissions` | `ongoing`, `application`, `dashboard`, `scholarships`, `documents`, `inquire` |
-| `finance` | `structures`, `structure` |
-| `library` | `books`, `opac` |
-| `staff` | `generateCv` |
-| `alumni` | `dashboard`, `prominent`, `feedback`, `register` |
-| `events` | `list`, `one`, `posts`, `side`, `inquire`, `subscribe` |
-| `site` | `admission`, `department`, `library`, `opener`, `batches`, `mous`, `activity`, `activities`, `activitiesByType`, `projects`, `dynamicTabs`, `dynamicChildren`, `moduleTabs`, `moduleChildren`, `studentCorner`, `governingCategories`, `governingBody`, `societyCategories`, `societyBody`, `homeAbout`, `principalMessages`, `otherModel`, `otherCategories`, `otherActivities`, `publishCounts`, `incrementPublishCounts` |
-| `committees` | `dashboard`, `custom`, `compositions`, `sections`, `about`, `auditReports`, `naac`, `activities`, `iqacDetails`, `irins` |
-| `gallery` | `imageCategories`, `images`, `videoCategories`, `videos` |
 
 Each ID-based method takes the ID first and its optional query object second. `governingBody` and `societyBody` take landing-control ID, category ID, then query. Mutation methods take ID then the exact typed body. Activity/project list methods take only their optional query. The full method signatures are available through the published TypeScript declarations.
 

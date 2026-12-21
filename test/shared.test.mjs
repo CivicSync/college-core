@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CollegeApiError, cleanText, collegeBrand, contentText, createCollegeClient, createDedupedFetch, errorMessage,
-  faviconScript, fileBadge, fileDisplayName, fileKind, isPreviewHost, isRecent, isUnpublishedPage,
+  CollegeApiError, calendarDate, cleanText, collegeBrand, contentText, createCollegeClient, createDedupedFetch, errorMessage,
+  faviconScript, fileBadge, fileDisplayName, fileKind, formatDate, isPreviewHost, isRecent, isUnpublishedPage,
   loadCollegePage, presentableItems, resolveCollegeHost, resolveLegacyRoute, safePrimaryColor,
   accentForegroundColor, resolveBrandPrimary, splitStatement, tenantFromResponses,
 } from '../dist/index.js';
@@ -176,4 +176,86 @@ test('loadCollegePage honours a custom explore path', async () => {
   const { client } = mockClient({ [`/site/category/other/${institute}/detail/query`]: { activity_category: [{ _id: category, name: 'Sports day', activity_type: 'Sports' }] } });
   const page = await loadCollegePage(client, tenant(), 'institute-activities', {}, { explorePath: '/college/explore' });
   assert.equal(page.items[0].href, `/college/explore?module=institute-activities&id=${category}`);
+});
+
+test('loadCollegePage moves every record link to the custom explore path', async () => {
+  const routes = {
+    [`/ins/${institute}/announcemnt/query`]: { announcement: [{ _id: id(40), insAnnTitle: 'Exam form' }] },
+    [`/site/student/corner/${landing}/list/query`]: { student_corner: [{ _id: id(41), title: 'Forms', children: [{ _id: id(42), title: 'Portal', link: 'https://portal.example/explore/?a=1' }] }] },
+  };
+  const { client } = mockClient(routes);
+  const notices = await loadCollegePage(client, tenant(), 'notices', {}, { explorePath: '/records' });
+  assert.equal(notices.items[0].href, `/records?module=announcement&id=${id(40)}`);
+  const corner = await loadCollegePage(client, tenant(), 'student-corner', {}, { explorePath: '/records' });
+  assert.equal(corner.items[0].children[0].href, 'https://portal.example/explore/?a=1');
+  assert.equal((await loadCollegePage(client, tenant(), 'notices')).items[0].href, `/explore/?module=announcement&id=${id(40)}`);
+});
+
+test('flash notice links are validated like every other CMS link', async () => {
+  const { client } = mockClient({ [`/site/institute/${institute}/opener`]: { institute: { site_flash_notice: [
+    { _id: id(43), notice_image: 'a.jpg', notice_button_link: 'javascript:alert(1)' },
+    { _id: id(44), notice_image: 'b.jpg', notice_link: 'www.college.example/apply' },
+  ] } } });
+  const { items } = await loadCollegePage(client, tenant(), 'flash-notice');
+  assert.deepEqual(items.map((i) => i.href), [undefined, 'https://www.college.example/apply']);
+});
+
+test('research papers keep their own department when the CMS returns empty rows', async () => {
+  const { client } = mockClient({ [`/committee/${id(45)}/all/sections/query`]: { all: [
+    {}, { _id: id(46), title: 'Optics', department: { dName: 'Physics' } }, { _id: id(47), title: 'Ferns', department: { dName: 'Botany' } },
+  ] } });
+  const { items } = await loadCollegePage(client, tenant(), 'research-papers', { id: id(45) });
+  assert.deepEqual(items.map((i) => [i.title, i.meta]), [['Optics', ['Physics']], ['Ferns', ['Botany']]]);
+});
+
+test('news and side events fall back to page 1 for a malformed page in the address', async () => {
+  const { client, calls } = mockClient({
+    [`/event/dashboard/${institute}/all/ins/posts`]: { post: [], postCount: 0, totalPage: 0 },
+    [`/event/dashboard/${eventManager}/all/side/event`]: { all_side: [] },
+  });
+  for (const module of ['news', 'side-events']) await loadCollegePage(client, tenant(), module, { page: 'abc', limit: '-1' });
+  assert.deepEqual(calls.map((c) => [c.query.page, c.query.limit]), [['1', '10'], ['1', '10']]);
+});
+
+test('dates use the college calendar whatever the server or visitor time zone', () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ['UTC', 'America/New_York', 'Asia/Kolkata']) {
+      process.env.TZ = tz;
+      // Midnight in India on 25 December.
+      assert.equal(formatDate('2026-12-24T18:30:00.000Z'), '25 December 2026', tz);
+      assert.deepEqual(calendarDate('2026-09-05'), { day: '5', month: 'Sep', year: '2026' }, tz);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
+  assert.equal(formatDate('Every Monday'), 'Every Monday');
+  assert.equal(calendarDate('Every Monday'), undefined);
+});
+
+test('inherited property names are not legacy routes, and favicon data cannot close its script', () => {
+  for (const path of ['/constructor', '/toString', '/__proto__']) assert.equal(resolveLegacyRoute(path), null, path);
+  const script = faviconScript({ hosts: ['</script><script>alert(1)</script>'] });
+  assert.doesNotMatch(script, /<\/script>/);
+  assert.doesNotThrow(() => new Function(script));
+});
+
+test('unpublished library information is an empty section, not a failure', () => {
+  const answer = (message, access = true) => new CollegeApiError('response', message, { response: { access, message } });
+  for (const [module, name] of [['library', 'Library'], ['admissions', 'Admission'], ['department', 'Department']]) {
+    assert.equal(isUnpublishedPage(answer(`${name} site info is not updated 😋😊😋`), module), true, module);
+    assert.equal(isUnpublishedPage(answer(`${name} site info is not updated 😋😊😋`, false), module), false, module);
+  }
+  assert.equal(isUnpublishedPage(answer('Admission site info is not updated'), 'library'), false);
+  assert.equal(isUnpublishedPage(answer('No books found'), 'library'), true);
+  assert.equal(isUnpublishedPage(answer('No books found'), 'admissions'), false);
+});
+
+test('backend developer notes are not shown to visitors', () => {
+  for (const message of ['Their is a bug need to fixed immediatley', 'You fetch api with proper knownledge']) {
+    const error = new CollegeApiError('api', message, { response: { access: false, message } });
+    assert.match(errorMessage(error), /^This information is not available/);
+    assert.equal(error.message, message, 'the original stays available for diagnostics');
+  }
+  assert.equal(errorMessage(new CollegeApiError('api', 'Already Subscribed', { response: { message: 'Already Subscribed' } })), 'Already Subscribed');
 });
