@@ -11,7 +11,7 @@
     "type": "git",
     "url": "git+https://github.com/tusharbhambere/college-core.git"
   },
-  "homepage": "https://github.com/tusharbhambere/college-core#readme",
+  "homepage": "https://github.com/tusharbhambere/college-core",
   "bugs": "https://github.com/tusharbhambere/college-core/issues",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -33,11 +33,7 @@
   "files": [
     "dist",
     "src",
-    "styles",
-    "README.md",
-    "INTEGRATION.md",
-    "PUBLIC_API.md",
-    "CHANGELOG.md"
+    "styles"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",

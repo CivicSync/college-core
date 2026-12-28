@@ -6,7 +6,7 @@ const ID = '0123456789abcdef01234567';
 const SECOND_ID = 'abcdef0123456789abcdef01';
 const BASE = 'https://api.college.example';
 
-// Independent contract fixtures transcribed from PUBLIC_API.md and verified legacy adapters.
+// Independent contract fixtures based on the public API and verified legacy adapters.
 // Additional path/query/body cases live in endpoints.test.mjs.
 const contracts = [
   ['institutes', 'dashboard', [ID], `/ins/${ID}/dash`, { institute: {} }],
