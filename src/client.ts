@@ -1,6 +1,7 @@
 import { CollegeApiError, getApiResponseMessage, invalidApiResponse, requireId } from './errors.js';
 import type {
-  AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse,
+  AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniInvite, AlumniPrivacyPolicy, AlumniRegisterBody,
+  Announcement, ApiResponse,
   Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage,
   GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody,
   PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou,
@@ -56,14 +57,16 @@ function validate(payload: unknown, schema: Schema, path: string): asserts paylo
 /** Every method preserves the supplied v3 paths, query names, bodies, and response envelopes. */
 export function createCollegeClient(options: CollegeClientOptions) {
   const baseUrl = publicBase(options.baseUrl);
+  // A few public routes sit beside /public rather than under it (alumni policy and invite).
+  const rootUrl = baseUrl.slice(0, -'/public'.length);
   const fetcher = options.fetch ?? globalThis.fetch;
   if (typeof fetcher !== 'function') throw new CollegeApiError('input', 'A fetch implementation is required.');
   const timeoutMs = options.timeoutMs ?? 15_000;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new CollegeApiError('input', 'timeoutMs must be a positive finite number.');
 
-  async function request<T extends object>(method: 'GET' | 'POST' | 'PATCH', template: string, schema: Schema, ids: Ids = {}, query?: Query, body?: object): Envelope<T> {
+  async function request<T extends object>(method: 'GET' | 'POST' | 'PATCH', template: string, schema: Schema, ids: Ids = {}, query?: Query, body?: object, base = baseUrl): Envelope<T> {
     const path = template.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, (_, key: string) => requireId(ids[key], key));
-    const url = new URL(`${baseUrl}${path}`);
+    const url = new URL(`${base}${path}`);
     for (const [key, value] of Object.entries(query ?? {})) {
       // Nested CMS readers distinguish the root level with an explicit empty parent key.
       if (value === undefined || value === null || (value === '' && key !== 'parent_key')) continue;
@@ -120,6 +123,7 @@ export function createCollegeClient(options: CollegeClientOptions) {
     }
   }
   const get = <T extends object>(path: string, schema: Schema, ids?: Ids, query?: Query) => request<T>('GET', path, schema, ids, query);
+  const getRoot = <T extends object>(path: string, schema: Schema, ids?: Ids) => request<T>('GET', path, schema, ids, undefined, undefined, rootUrl);
   const post = <T extends object = JsonRecord>(path: string, ids: Ids, body: object) => request<T>('POST', path, {}, ids, undefined, body);
   const patch = <T extends object = JsonRecord>(path: string, ids: Ids, body?: object, schema: Schema = {}) => request<T>('PATCH', path, schema, ids, undefined, body);
   const moduleTabs = <Tab extends DynamicTab = DynamicTab>(id: string, query?: Query & { is_flow?: string; module_type?: string }) =>
@@ -170,10 +174,16 @@ export function createCollegeClient(options: CollegeClientOptions) {
     },
     staff: { generateCv: (sid: string) => patch<One<'excel_key', string>>('/edit/staff/generate/cv/:sid/query', { sid }, undefined, { excel_key: 'string' }) },
     alumni: {
-      dashboard: (aid: string) => get<One<'one_alumini'>>('/alumini/:aid/dashboard/query', { one_alumini: 'object' }, { aid }),
-      prominent: (aid: string, query?: PaginationQuery) => get<List<'all_prominent'>>('/alumini/:aid/all/prominent/array', { all_prominent: 'array' }, { aid }, query),
-      feedback: (aid: string, query?: PaginationQuery) => get<List<'all_feedback_poll'>>('/alumini/:aid/all/feed/question/array', { all_feedback_poll: 'array' }, { aid }, query),
-      register: (aid: string, body: AlumniRegistrationBody) => post('/alumini/:aid/new/register', { aid }, body),
+      /** Data to build the public register form. Rejected (HTTP 400) while registration is not open. */
+      registrationForm: (alid: string) => get<One<'form'>>('/alumni/:alid/register/form/query', { form: 'object' }, { alid }),
+      /** Public registration (no login). Send only the keys of `AlumniRegisterBody`. */
+      submitRegistration: (alid: string, body: AlumniRegisterBody) => post('/alumni/:alid/register/query', { alid }, body),
+      privacyPolicy: (alid: string) => getRoot<One<'policy', AlumniPrivacyPolicy>>('/alumni/:alid/privacy/policy/query', { policy: 'object' }, { alid }),
+      /** Preview of an invite link. The token is opaque; activation itself needs the app. */
+      invite: async (token: string): Envelope<One<'invite', AlumniInvite>> => {
+        if (typeof token !== 'string' || !token.trim()) throw new CollegeApiError('input', 'This invite link is not valid.');
+        return getRoot(`/alumni/invite/${encodeURIComponent(token.trim())}/query`, { invite: 'object' });
+      },
     },
     events: {
       list: (eid: string, query?: SearchQuery) => get<List<'all_events', CollegeEvent> & One<'count', number>>('/event/process/manager/:eid/all/events', { all_events: 'array', count: 'number' }, { eid }, query),

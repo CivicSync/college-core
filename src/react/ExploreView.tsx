@@ -8,7 +8,8 @@ import { PageHero } from "./PageHero.js";
 import { useWebsitePage } from "./hooks.js";
 import { ContentList } from "./ContentList.js";
 import { LiveEmpty, LiveError, LiveLoading } from "./LiveState.js";
-import { AlumniRegistration } from "./AlumniRegistration.js";
+import { AlumniRegister } from "./AlumniRegister.js";
+import { AlumniPrivacyPolicy } from "./AlumniPrivacyPolicy.js";
 import { LibrarySearch } from "./LibrarySearch.js";
 import { FacultyDirectory } from "./FacultyDirectory.js";
 import { DocumentViewer } from "./DocumentViewer.js";
@@ -81,19 +82,24 @@ function RecordView() {
   });
   const moduleName = search.get("module") ?? "";
   const academic = moduleName === "academic-tabs" || moduleName === "academic-tab";
-  const registration = moduleName === "alumni" && params.view === "registration";
+  // Alumni: the registration form, or its privacy policy. No other public alumni records exist.
+  const alumni = moduleName === "alumni";
+  const policy = alumni && params.view === "policy";
   const directory = (moduleName === "faculty" || moduleName === "staff") && !params.id;
   const viewer = moduleName === "viewer";
-  const query = useWebsitePage(moduleName, params, { skip: !moduleName || registration || directory || viewer });
+  const query = useWebsitePage(moduleName, params, { skip: !moduleName || alumni || directory || viewer });
   const parent = params.id ? parents[moduleName] : undefined;
   const empty = !moduleName || isUnpublishedPage(query.error, moduleName)
     || query.status === "success" && !query.data?.items.length;
-  const pageTitle = viewer ? "Document viewer" : registration ? "Alumni registration" : directory ? "Faculty & staff"
+  const pageTitle = viewer ? "Document viewer" : policy ? "Alumni privacy policy" : alumni ? "Alumni registration" : directory ? "Faculty & staff"
     : query.data?.title ?? sectionTitles[moduleName] ?? (moduleName ? "College information" : "Explore the college");
 
   let body: React.ReactNode;
   if (viewer) body = <DocumentViewer file={String(params.file ?? "")} />;
-  else if (registration) body = tenant?.alumniId ? <AlumniRegistration /> : <LiveEmpty>Alumni registration is not available for this college.</LiveEmpty>;
+  else if (alumni) body = !tenant ? <LiveLoading />
+    : !tenant.alumniId ? <LiveEmpty>The alumni portal is not set up for this college yet.</LiveEmpty>
+    : policy ? <><AlumniPrivacyPolicy /><div className="mt-8"><Button href={`${explorePath}?module=alumni`} variant="secondary">Back to alumni registration</Button></div></>
+    : <AlumniRegister policyHref={`${explorePath}?module=alumni&view=policy`} />;
   else if (directory) body = <FacultyDirectory key={String(params.category ?? "")} initialCategory={String(params.category ?? "teaching")} />;
   else if (empty) body = <LiveEmpty actions>{academic ? "The college has not published resources for this section." : moduleName === "documents" ? "The college has not published a readable list of required admission documents yet." : undefined}</LiveEmpty>;
   else if (query.status === "error") body = <LiveError error={query.error} onRetry={query.refetch} />;

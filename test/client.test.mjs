@@ -130,7 +130,6 @@ test('valid data with an informational message remains successful', async () => 
 test('failed POST and PATCH responses preserve backend messages without retries', async () => {
   const writes = [
     (client) => client.admissions.inquire(ID, {}),
-    (client) => client.alumni.register(ID, {}),
     (client) => client.events.inquire(ID, {}),
     (client) => client.events.subscribe(ID, {}),
     (client) => client.staff.generateCv(ID),

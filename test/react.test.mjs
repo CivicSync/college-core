@@ -11,7 +11,7 @@ test('react entry exports the provider, hooks and components', () => {
   for (const name of ['CollegeProvider', 'CollegeUIProvider', 'useCollege', 'useCollegeQuery', 'useCollegeMutation', 'useWebsitePage',
     'Button', 'Section', 'SectionHeading', 'PageHero', 'Lightbox', 'ContentList', 'ContentDetail', 'BoardItem', 'LiveModule',
     'LiveError', 'LiveEmpty', 'LiveLoading', 'ExploreView', 'MediaGallery', 'FacultyDirectory', 'LibrarySearch',
-    'AlumniRegistration', 'NewsletterSubscribe', 'TenantFlashNotice', 'LiveNoticesTicker', 'AnnouncementTicker']) {
+    'AlumniRegister', 'AlumniPrivacyPolicy', 'AlumniInvite', 'NewsletterSubscribe', 'TenantFlashNotice', 'LiveNoticesTicker', 'AnnouncementTicker']) {
     assert.equal(typeof ui[name], 'function', name);
   }
 });
@@ -49,10 +49,3 @@ test('an empty ticker renders nothing, and repeated breadcrumb labels are all ke
   assert.equal(renderToStaticMarkup(h(ui.Breadcrumbs, { items })).match(/Syllabus/g).length, 3);
 });
 
-test('alumni registration asks for a usable phone number', () => {
-  const html = renderToStaticMarkup(h(ui.CollegeProvider, { host: 'college.example', apiBaseUrl: 'https://api.example' }, h(ui.AlumniRegistration)));
-  const pattern = /<input[^>]*name="phone"[^>]*>/.exec(html)[0].match(/pattern="([^"]+)"/)[1];
-  const valid = new RegExp(`^(?:${pattern})$`, 'v');
-  for (const phone of ['9876543210', '+91 98765 43210', '(022) 2345-6789 0']) assert.ok(valid.test(phone), phone);
-  for (const phone of ['12345', 'call me', '']) assert.ok(!valid.test(phone), phone);
-});

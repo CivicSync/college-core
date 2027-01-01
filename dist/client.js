@@ -38,15 +38,17 @@ function validate(payload, schema, path) {
 /** Every method preserves the supplied v3 paths, query names, bodies, and response envelopes. */
 export function createCollegeClient(options) {
     const baseUrl = publicBase(options.baseUrl);
+    // A few public routes sit beside /public rather than under it (alumni policy and invite).
+    const rootUrl = baseUrl.slice(0, -'/public'.length);
     const fetcher = options.fetch ?? globalThis.fetch;
     if (typeof fetcher !== 'function')
         throw new CollegeApiError('input', 'A fetch implementation is required.');
     const timeoutMs = options.timeoutMs ?? 15_000;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
         throw new CollegeApiError('input', 'timeoutMs must be a positive finite number.');
-    async function request(method, template, schema, ids = {}, query, body) {
+    async function request(method, template, schema, ids = {}, query, body, base = baseUrl) {
         const path = template.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, (_, key) => requireId(ids[key], key));
-        const url = new URL(`${baseUrl}${path}`);
+        const url = new URL(`${base}${path}`);
         for (const [key, value] of Object.entries(query ?? {})) {
             // Nested CMS readers distinguish the root level with an explicit empty parent key.
             if (value === undefined || value === null || (value === '' && key !== 'parent_key'))
@@ -116,6 +118,7 @@ export function createCollegeClient(options) {
         }
     }
     const get = (path, schema, ids, query) => request('GET', path, schema, ids, query);
+    const getRoot = (path, schema, ids) => request('GET', path, schema, ids, undefined, undefined, rootUrl);
     const post = (path, ids, body) => request('POST', path, {}, ids, undefined, body);
     const patch = (path, ids, body, schema = {}) => request('PATCH', path, schema, ids, undefined, body);
     const moduleTabs = (id, query) => get('/site/module/dynamic/:lcid/list/query', { dynamic_tab: 'array' }, { lcid: id }, query);
@@ -164,10 +167,17 @@ export function createCollegeClient(options) {
         },
         staff: { generateCv: (sid) => patch('/edit/staff/generate/cv/:sid/query', { sid }, undefined, { excel_key: 'string' }) },
         alumni: {
-            dashboard: (aid) => get('/alumini/:aid/dashboard/query', { one_alumini: 'object' }, { aid }),
-            prominent: (aid, query) => get('/alumini/:aid/all/prominent/array', { all_prominent: 'array' }, { aid }, query),
-            feedback: (aid, query) => get('/alumini/:aid/all/feed/question/array', { all_feedback_poll: 'array' }, { aid }, query),
-            register: (aid, body) => post('/alumini/:aid/new/register', { aid }, body),
+            /** Data to build the public register form. Rejected (HTTP 400) while registration is not open. */
+            registrationForm: (alid) => get('/alumni/:alid/register/form/query', { form: 'object' }, { alid }),
+            /** Public registration (no login). Send only the keys of `AlumniRegisterBody`. */
+            submitRegistration: (alid, body) => post('/alumni/:alid/register/query', { alid }, body),
+            privacyPolicy: (alid) => getRoot('/alumni/:alid/privacy/policy/query', { policy: 'object' }, { alid }),
+            /** Preview of an invite link. The token is opaque; activation itself needs the app. */
+            invite: async (token) => {
+                if (typeof token !== 'string' || !token.trim())
+                    throw new CollegeApiError('input', 'This invite link is not valid.');
+                return getRoot(`/alumni/invite/${encodeURIComponent(token.trim())}/query`, { invite: 'object' });
+            },
         },
         events: {
             list: (eid, query) => get('/event/process/manager/:eid/all/events', { all_events: 'array', count: 'number' }, { eid }, query),

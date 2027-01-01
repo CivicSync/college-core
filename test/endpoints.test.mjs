@@ -42,7 +42,6 @@ test('configured API origins, API roots, and complete public roots resolve to th
 test('real legacy spellings and paginated query names remain unchanged', async () => {
   const cases = [
     [(c) => c.institutes.announcements(ID), `/ins/${ID}/announcemnt/query`, 'announcement'],
-    [(c) => c.alumni.prominent(ID, { page: 2, limit: 6 }), `/alumini/${ID}/all/prominent/array`, 'all_prominent'],
     [(c) => c.library.opac(ID, { page: 3, limit: 12, search: 'Science & Art', is_search_by: 'book_title' }), `/library/site/opac/book/${ID}/list/query`, 'books'],
     [(c) => c.finance.structures(ID, { page: 2, limit: 10, filter_by: 'tuition', batch_by: ID }), `/finance/depart/${ID}/all/fee/structure`, 'all_structures'],
     [(c) => c.events.posts(ID, { page: 1, limit: 4, p_type: 'notice' }), `/event/dashboard/${ID}/all/ins/posts`, 'post'],
@@ -59,18 +58,13 @@ test('real legacy spellings and paginated query names remain unchanged', async (
   });
 });
 
-test('inquiry, alumni, event, newsletter, and CV methods preserve request contracts', async () => {
+test('inquiry, event, newsletter, and CV methods preserve request contracts', async () => {
   const inquiry = {
     inquiry_application: ID,
     inquiry_student_name: 'A Student',
     inquiry_student_mobileNo: 9999999999,
     inquiry_student_email: 'student@example.edu',
     inquiry_student_message: 'Please send the application details.',
-  };
-  const alumni = {
-    name: 'A Graduate', email: 'graduate@example.edu', phone_number: 9999999999,
-    graduation_department: ID, pass_year: '2026', job_status: 'Employed',
-    company_name: 'Example', company_location: 'Mumbai', higher_study: '',
   };
   const event = {
     name: 'A Visitor', mobile: 9999999999, email: 'visitor@example.edu',
@@ -79,7 +73,6 @@ test('inquiry, alumni, event, newsletter, and CV methods preserve request contra
   const newsletter = { name: 'A Reader', email: 'reader@example.edu' };
   const cases = [
     [(c) => c.admissions.inquire(ID, inquiry), 'POST', `/landing/${ID}/new/inquiry/query`, inquiry],
-    [(c) => c.alumni.register(ID, alumni), 'POST', `/alumini/${ID}/new/register`, alumni],
     [(c) => c.events.inquire(ID, event), 'POST', `/event/dashboard/${ID}/new/event/inquiry/queue`, event],
     [(c) => c.events.subscribe(ID, newsletter), 'PATCH', `/event/dashboard/${ID}/subscribe/newsletter`, newsletter],
     [(c) => c.staff.generateCv(ID), 'PATCH', `/edit/staff/generate/cv/${ID}/query`, undefined],

@@ -722,17 +722,10 @@ export async function loadWebsitePage(client, tenant, module, params = {}) {
             return page('Student projects', (await client.site.projects({ ...query, sid: params.sid ?? tenant.instituteId, flow: params.flow ?? 'INSTITUTE' })).all_act, 'activity', undefined, true);
         case 'mous':
             return page('Collaborations and MOUs', (await client.site.mous(required(id, 'Department'), query)).all_mou, undefined, undefined, true);
-        case 'alumni': {
-            const alumniId = required(id ?? tenant.alumniId, 'Alumni module');
-            if (params.view === 'prominent')
-                return page('Prominent alumni', (await client.alumni.prominent(alumniId, query)).all_prominent, undefined, undefined, true);
-            if (params.view === 'feedback')
-                return page('Alumni feedback', (await client.alumni.feedback(alumniId, query)).all_feedback_poll, undefined, undefined, true);
-            const items = sections((await client.alumni.dashboard(alumniId)).one_alumini, options);
-            items.push({ id: 'prominent-alumni', title: 'Prominent alumni', description: '', href: explore('alumni', alumniId, { view: 'prominent' }) });
-            items.push({ id: 'alumni-feedback', title: 'Alumni feedback', description: '', href: explore('alumni', alumniId, { view: 'feedback' }) });
-            return { title: 'Alumni', items };
-        }
+        case 'alumni':
+            // The public alumni records routes (/alumini/:aid/…) were removed from the API. The explorer
+            // shows the registration form and privacy policy for this module (react/ExploreView).
+            return { title: 'Alumni', items: [] };
         case 'courses':
             return page('Academic courses', tenant.profile.landing_control?.academic_courses_desk ?? []);
         case 'about': {
