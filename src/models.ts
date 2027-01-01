@@ -67,9 +67,32 @@ export interface InquiryBody {
   inquiry_student_mobileNo?: number; inquiry_student_previous?: string; inquiry_student_remark?: string;
   inquiry_student_email?: string; inquiry_student_city?: string; inquiry_student_message?: string;
 }
-export interface AlumniRegistrationBody {
-  name: string; email: string; phone_number: number; graduation_department: string; pass_year: string;
-  job_status: string; company_name: string; company_location: string; higher_study: string;
+export interface AlumniDepartment { _id: string; dName: string }
+export interface AlumniFormPolicy { _id?: string; version: number; title?: string; content?: string }
+/** `form` of alumni.registrationForm after `normalizeAlumniRegistrationForm`. */
+export interface AlumniRegistrationForm {
+  institute?: { _id?: string; name?: string; photo?: string };
+  departments: AlumniDepartment[];
+  graduation_year: { min: number; max: number };
+  /** Field names the API marks required / optional; anything else is not asked for. */
+  fields: { required: string[]; optional: string[] };
+  policy?: AlumniFormPolicy;
+}
+/** Exactly the keys alumni.submitRegistration accepts. */
+export interface AlumniRegisterBody {
+  name: string; email: string; graduation_year: number;
+  phone?: string; department?: string; course_name?: string; current_company?: string;
+  designation?: string; current_city?: string; linkedin_url?: string;
+  consent: { policy_version: number };
+}
+export interface AlumniPrivacyPolicy extends JsonRecord {
+  _id?: string; version?: number; title?: string; content?: string; attachment?: string | null;
+  change_note?: string; published_at?: string;
+}
+export interface AlumniInvite extends JsonRecord {
+  aluminiId?: string; institute_name?: string; institute_photo?: string; masked_name?: string;
+  graduation_year?: number; department?: string; has_user?: boolean; expired?: boolean;
+  already_activated?: boolean; module_active?: boolean;
 }
 export interface EventInquiryBody { name: string; mobile: number; email: string; event_type: string; query: string; designation: string; event_inquiry_location: string }
 export interface NewsletterBody { name: string; email: string }

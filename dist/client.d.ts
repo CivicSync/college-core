@@ -1,4 +1,4 @@
-import type { AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniRegistrationBody, Announcement, ApiResponse, Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage, GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody, PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou } from './models.js';
+import type { AcademicRecord, Activity, AdmissionApplication, AdmissionGroups, AlumniInvite, AlumniPrivacyPolicy, AlumniRegisterBody, Announcement, ApiResponse, Batch, Book, CollegeEvent, DomainMapping, DynamicTab, EventInquiryBody, GalleryCategory, GalleryImage, GalleryVideo, InquiryBody, Institute, JsonRecord, NewsletterBody, PaginationQuery, PublishCounterBody, PublishCounts, Query, SearchQuery, Staff, WebsiteProfile, Mou } from './models.js';
 export interface CollegeClientOptions {
     /** Server origin, /api root, or complete /api/v3/public URL. */
     baseUrl: string;
@@ -67,10 +67,13 @@ export declare function createCollegeClient(options: CollegeClientOptions): {
         generateCv: (sid: string) => Envelope<One<"excel_key", string>>;
     };
     alumni: {
-        dashboard: (aid: string) => Envelope<One<"one_alumini", JsonRecord>>;
-        prominent: (aid: string, query?: PaginationQuery) => Envelope<List<"all_prominent", JsonRecord>>;
-        feedback: (aid: string, query?: PaginationQuery) => Envelope<List<"all_feedback_poll", JsonRecord>>;
-        register: (aid: string, body: AlumniRegistrationBody) => Envelope<JsonRecord>;
+        /** Data to build the public register form. Rejected (HTTP 400) while registration is not open. */
+        registrationForm: (alid: string) => Envelope<One<"form", JsonRecord>>;
+        /** Public registration (no login). Send only the keys of `AlumniRegisterBody`. */
+        submitRegistration: (alid: string, body: AlumniRegisterBody) => Envelope<JsonRecord>;
+        privacyPolicy: (alid: string) => Envelope<One<"policy", AlumniPrivacyPolicy>>;
+        /** Preview of an invite link. The token is opaque; activation itself needs the app. */
+        invite: (token: string) => Envelope<One<"invite", AlumniInvite>>;
     };
     events: {
         list: (eid: string, query?: SearchQuery) => Envelope<List<"all_events", CollegeEvent> & One<"count", number>>;

@@ -1,5 +1,5 @@
 "use client";
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCollegeNavigation, useCollegeUI } from "./adapters.js";
 import { Section } from "./Section.js";
 import { Button } from "./Button.js";
@@ -7,7 +7,8 @@ import { PageHero } from "./PageHero.js";
 import { useWebsitePage } from "./hooks.js";
 import { ContentList } from "./ContentList.js";
 import { LiveEmpty, LiveError, LiveLoading } from "./LiveState.js";
-import { AlumniRegistration } from "./AlumniRegistration.js";
+import { AlumniRegister } from "./AlumniRegister.js";
+import { AlumniPrivacyPolicy } from "./AlumniPrivacyPolicy.js";
 import { LibrarySearch } from "./LibrarySearch.js";
 import { FacultyDirectory } from "./FacultyDirectory.js";
 import { DocumentViewer } from "./DocumentViewer.js";
@@ -77,20 +78,25 @@ function RecordView() {
     });
     const moduleName = search.get("module") ?? "";
     const academic = moduleName === "academic-tabs" || moduleName === "academic-tab";
-    const registration = moduleName === "alumni" && params.view === "registration";
+    // Alumni: the registration form, or its privacy policy. No other public alumni records exist.
+    const alumni = moduleName === "alumni";
+    const policy = alumni && params.view === "policy";
     const directory = (moduleName === "faculty" || moduleName === "staff") && !params.id;
     const viewer = moduleName === "viewer";
-    const query = useWebsitePage(moduleName, params, { skip: !moduleName || registration || directory || viewer });
+    const query = useWebsitePage(moduleName, params, { skip: !moduleName || alumni || directory || viewer });
     const parent = params.id ? parents[moduleName] : undefined;
     const empty = !moduleName || isUnpublishedPage(query.error, moduleName)
         || query.status === "success" && !query.data?.items.length;
-    const pageTitle = viewer ? "Document viewer" : registration ? "Alumni registration" : directory ? "Faculty & staff"
+    const pageTitle = viewer ? "Document viewer" : policy ? "Alumni privacy policy" : alumni ? "Alumni registration" : directory ? "Faculty & staff"
         : query.data?.title ?? sectionTitles[moduleName] ?? (moduleName ? "College information" : "Explore the college");
     let body;
     if (viewer)
         body = _jsx(DocumentViewer, { file: String(params.file ?? "") });
-    else if (registration)
-        body = tenant?.alumniId ? _jsx(AlumniRegistration, {}) : _jsx(LiveEmpty, { children: "Alumni registration is not available for this college." });
+    else if (alumni)
+        body = !tenant ? _jsx(LiveLoading, {})
+            : !tenant.alumniId ? _jsx(LiveEmpty, { children: "The alumni portal is not set up for this college yet." })
+                : policy ? _jsxs(_Fragment, { children: [_jsx(AlumniPrivacyPolicy, {}), _jsx("div", { className: "mt-8", children: _jsx(Button, { href: `${explorePath}?module=alumni`, variant: "secondary", children: "Back to alumni registration" }) })] })
+                    : _jsx(AlumniRegister, { policyHref: `${explorePath}?module=alumni&view=policy` });
     else if (directory)
         body = _jsx(FacultyDirectory, { initialCategory: String(params.category ?? "teaching") }, String(params.category ?? ""));
     else if (empty)

@@ -86,13 +86,6 @@ async function loadCollegePageContent(
     return loadAcademicPage(client, tenant, module, params, explorePath);
   }
 
-  if (module === "alumni-departments") {
-    // Registration uses the complete institute directory, including departments
-    // that the college has not pinned in its public navigation.
-    const { institute } = await client.institutes.departments(tenant.instituteId);
-    return { title: "Graduation departments", items: normalize(institute.depart) };
-  }
-
   if (module === "about" || module === "society") {
     const society = module === "society";
     if (society && (params.categoryId || params.id || selection === "about-governing")) {
@@ -158,13 +151,6 @@ async function loadCollegePageContent(
       }];
     });
     return { title: items.length === 1 ? items[0]!.title : "Academic programmes", items };
-  }
-  if (module === "alumni" && params.view === "feedback" && tenant.alumniId) {
-    const { all_feedback_poll } = await client.alumni.feedback(tenant.alumniId, params);
-    return { title: "Alumni feedback", items: rows(all_feedback_poll).map((q, index) => ({
-      id: String(q._id ?? index), title: clean(q.poll_question), description: "",
-      children: rows(q.poll_answer).map((answer, i) => ({ id: String(answer._id ?? i), title: clean(answer.content), description: `${(Number(answer.percent_vote) || 0).toFixed(0)}%` })),
-    })) };
   }
   if (module === "mous" && !params.id) {
     const page = await loadWebsitePage(client, tenant, "departments");

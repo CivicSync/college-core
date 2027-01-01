@@ -14,3 +14,4 @@ export * from './hosts.js';
 export * from './theme.js';
 export * from './fetch.js';
 export * from './legacy-routes.js';
+export * from './alumni.js';

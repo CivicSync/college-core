@@ -26,8 +26,6 @@ const contracts = [
   ['admissions', 'documents', [ID], `/admission/${ID}/all/document/array`, { all_docs: [], count: 0 }],
   ['finance', 'structure', [ID], `/finance/one/${ID}/structure`, { structure: {} }],
   ['library', 'books', [ID], `/library/site/books/${ID}`, { books: [] }],
-  ['alumni', 'dashboard', [ID], `/alumini/${ID}/dashboard/query`, { one_alumini: {} }],
-  ['alumni', 'feedback', [ID], `/alumini/${ID}/all/feed/question/array`, { all_feedback_poll: [] }],
   ['events', 'list', [ID], `/event/process/manager/${ID}/all/events`, { all_events: [], count: 0 }],
   ['events', 'one', [ID], `/event/process/one/event/${ID}`, { one_event: {} }],
   ['events', 'side', [ID], `/event/dashboard/${ID}/all/side/event`, { all_side: [] }],
